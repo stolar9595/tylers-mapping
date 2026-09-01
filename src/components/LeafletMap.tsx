@@ -104,6 +104,17 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
           layer.bindPopup(propsPopup(props as Record<string, unknown> | null));
         },
       });
+      // URL-based GeoJSON (live feeds, hosted files): fetch, then populate.
+      if (!def.geojson && def.url) {
+        fetch(def.url)
+          .then((r) => {
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return r.json();
+          })
+          .then((data) => layer.addData(data as GeoJSON.GeoJSON))
+          .catch((err) => console.error(`Failed to load GeoJSON layer ${def.name}:`, err));
+      }
+      return layer;
     }
   }
 }
