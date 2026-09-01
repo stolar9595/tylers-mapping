@@ -1,5 +1,12 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import {
+  DATASET_CATALOG,
+  catalogToOverlay,
+  loadCatalogSelection,
+  saveCatalogSelection,
+} from "@/lib/dataset-catalog";
+
 import Papa from "papaparse";
 import type * as GeoJSON from "geojson";
 
