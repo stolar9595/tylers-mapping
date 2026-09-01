@@ -1,24 +1,279 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Suspense, lazy, useEffect, useState } from "react";
+import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import Papa from "papaparse";
+import type * as GeoJSON from "geojson";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { BasemapSwitcher, LayerPanel, SearchBox } from "@/components/MapPanels";
+import type { FlyToTarget } from "@/components/LeafletMap";
+import {
+  STARTER_LAYERS,
+  UPLOAD_COLORS,
+  detectServiceType,
+  loadStoredUploads,
+  saveStoredUploads,
+  type OverlayLayer,
+  type StoredUpload,
+} from "@/lib/map-layers";
+
+// Leaflet is browser-only: lazy-loaded and rendered behind <ClientOnly>.
+const LeafletMap = lazy(() => import("@/components/LeafletMap"));
+
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "GIS Map Viewer — Explore ArcGIS & Open Data Layers" },
+      {
+        name: "description",
+        content:
+          "Interactive map viewer with ArcGIS FeatureServer/MapServer and WMS layers, place search, and GeoJSON/CSV uploads. No API key required.",
+      },
+      { property: "og:title", content: "GIS Map Viewer — Explore ArcGIS & Open Data Layers" },
+      {
+        property: "og:description",
+        content:
+          "Layer public GIS data from ArcGIS and WMS services, search places, and upload your own GeoJSON/CSV datasets.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: MapViewerPage,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function guessLatLngColumns(fields: string[]): { lat: string; lng: string } | null {
+  const lower = fields.map((f) => f.toLowerCase().trim());
+  const latIdx = lower.findIndex((f) => ["lat", "latitude", "y"].includes(f));
+  const lngIdx = lower.findIndex((f) =>
+    ["lng", "lon", "long", "longitude", "x"].includes(f),
+  );
+  if (latIdx === -1 || lngIdx === -1) return null;
+  return { lat: fields[latIdx]!, lng: fields[lngIdx]! };
+}
+
+function csvToGeoJSON(text: string): GeoJSON.FeatureCollection | null {
+  const parsed = Papa.parse<Record<string, string>>(text, {
+    header: true,
+    skipEmptyLines: true,
+  });
+  const fields = parsed.meta.fields ?? [];
+  const cols = guessLatLngColumns(fields);
+  if (!cols) return null;
+  const features: GeoJSON.Feature[] = [];
+  for (const row of parsed.data) {
+    const lat = Number(row[cols.lat]);
+    const lng = Number(row[cols.lng]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    features.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [lng, lat] },
+      properties: row,
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+function MapViewerPage() {
+  const [basemapId, setBasemapId] = useState("esri-imagery");
+  const [overlays, setOverlays] = useState<OverlayLayer[]>(STARTER_LAYERS);
+  const [flyTo, setFlyTo] = useState<FlyToTarget | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // Restore persisted uploads after hydration (storage read must not run during SSR).
+  useEffect(() => {
+    const stored = loadStoredUploads();
+    if (stored.length === 0) return;
+    setOverlays((prev) => [
+      ...prev,
+      ...stored.map(
+        (u): OverlayLayer => ({
+          id: u.id,
+          name: u.name,
+          type: "geojson",
+          geojson: u.geojson,
+          visible: true,
+          opacity: 0.9,
+          color: u.color,
+        }),
+      ),
+    ]);
+  }, []);
+
+  function patch(id: string, change: Partial<OverlayLayer>) {
+    setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...change } : o)));
+  }
+
+  function persistUploads(next: OverlayLayer[]) {
+    const uploads: StoredUpload[] = next
+      .filter((o) => !o.builtin && o.geojson)
+      .map((o) => ({ id: o.id, name: o.name, color: o.color, geojson: o.geojson! }));
+    saveStoredUploads(uploads);
+  }
+
+  function removeLayer(id: string) {
+    setOverlays((prev) => {
+      const next = prev.filter((o) => o.id !== id);
+      persistUploads(next);
+      return next;
+    });
+  }
+
+  function addServiceLayer(url: string, wmsLayers: string): string | null {
+    if (!url) return "Enter a service URL.";
+    if (!/^https?:\/\//i.test(url)) return "URL must start with http:// or https://";
+    const type = detectServiceType(url);
+    if (!type)
+      return "Unrecognized service. Use an ArcGIS FeatureServer/MapServer URL or a WMS endpoint.";
+    if (type === "wms" && !wmsLayers) return "Enter the WMS layer name(s).";
+    if (overlays.some((o) => o.url === url)) return "That layer is already added.";
+    const id = `svc-${Date.now()}`;
+    const name =
+      decodeURIComponent(url.split("/").filter(Boolean).slice(-2).join(" / ")).slice(0, 48) ||
+      "Service layer";
+    setOverlays((prev) => [
+      ...prev,
+      {
+        id,
+        name,
+        type,
+        url,
+        wmsLayers: type === "wms" ? wmsLayers : undefined,
+        visible: true,
+        opacity: 0.85,
+        color: UPLOAD_COLORS[prev.length % UPLOAD_COLORS.length]!,
+      },
+    ]);
+    return null;
+  }
+
+  async function handleUpload(file: File) {
+    setUploading(true);
+    setUploadError(null);
+    try {
+      const text = await file.text();
+      let geojson: GeoJSON.GeoJSON | null = null;
+      if (file.name.toLowerCase().endsWith(".csv")) {
+        geojson = csvToGeoJSON(text);
+        if (!geojson)
+          throw new Error("CSV needs latitude/longitude columns (e.g. lat, lng).");
+      } else {
+        const parsed = JSON.parse(text) as GeoJSON.GeoJSON;
+        geojson = parsed;
+      }
+      const featureCount =
+        geojson && geojson.type === "FeatureCollection" ? geojson.features.length : 1;
+      if (featureCount === 0) throw new Error("No valid features found in that file.");
+      const id = `upl-${Date.now()}`;
+      const color = UPLOAD_COLORS[overlays.length % UPLOAD_COLORS.length]!;
+      const layer: OverlayLayer = {
+        id,
+        name: file.name.replace(/\.(geojson|json|csv)$/i, ""),
+        type: "geojson",
+        geojson,
+        visible: true,
+        opacity: 0.9,
+        color,
+      };
+      setOverlays((prev) => {
+        const next = [...prev, layer];
+        persistUploads(next);
+        return next;
+      });
+      // Zoom to the uploaded data
+      const pts: [number, number][] = [];
+      const collect = (g: GeoJSON.Geometry) => {
+        if (g.type === "Point") pts.push(g.coordinates as [number, number]);
+        else if (g.type === "MultiPoint" || g.type === "LineString")
+          pts.push(...(g.coordinates as [number, number][]));
+        else if (g.type === "MultiLineString" || g.type === "Polygon")
+          pts.push(...(g.coordinates.flat() as [number, number][]));
+        else if (g.type === "MultiPolygon")
+          pts.push(...(g.coordinates.flat(2) as [number, number][]));
+      };
+      if (geojson.type === "FeatureCollection") {
+        for (const f of geojson.features) if (f.geometry) collect(f.geometry);
+      } else if (geojson.type === "Feature") {
+        if (geojson.geometry) collect(geojson.geometry);
+      } else {
+        collect(geojson as GeoJSON.Geometry);
+      }
+      if (pts.length > 0) {
+        const lngs = pts.map((p) => p[0]);
+        const lats = pts.map((p) => p[1]);
+        setFlyTo({
+          lat: (Math.min(...lats) + Math.max(...lats)) / 2,
+          lng: (Math.min(...lngs) + Math.max(...lngs)) / 2,
+          zoom: 8,
+          label: `${layer.name} (${featureCount} features)`,
+        });
+      }
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Could not parse that file.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="dark relative h-screen w-screen overflow-hidden bg-background">
+      {/* Map (browser-only) */}
+      <div className="absolute inset-0">
+        <ClientOnly
+          fallback={
+            <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
+              Loading map…
+            </div>
+          }
+        >
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
+                Loading map…
+              </div>
+            }
+          >
+            <LeafletMap basemapId={basemapId} overlays={overlays} flyTo={flyTo} />
+          </Suspense>
+        </ClientOnly>
+      </div>
+
+      {/* Header */}
+      <header className="pointer-events-none absolute top-3 left-3 z-[1100] flex flex-col gap-2">
+        <div className="pointer-events-auto w-fit rounded-xl border border-border bg-card/90 px-3 py-2 shadow-lg backdrop-blur">
+          <h1 className="text-sm font-bold tracking-tight text-foreground">GIS Map Viewer</h1>
+          <p className="text-[11px] text-muted-foreground">
+            ArcGIS · WMS · GeoJSON · OpenStreetMap
+          </p>
+        </div>
+        <SearchBox onPick={(r) => setFlyTo({ ...r, zoom: 12 })} />
+      </header>
+
+      {/* Layer panel */}
+      <div className="pointer-events-none absolute top-3 right-3 z-[1100] flex flex-col items-end gap-2">
+        <LayerPanel
+          overlays={overlays}
+          uploading={uploading}
+          onToggle={(id) =>
+            setOverlays((prev) =>
+              prev.map((o) => (o.id === id ? { ...o, visible: !o.visible } : o)),
+            )
+          }
+          onOpacity={(id, opacity) => patch(id, { opacity })}
+          onRemove={removeLayer}
+          onAddUrl={addServiceLayer}
+          onUploadFile={handleUpload}
+        />
+        {uploadError && (
+          <div className="pointer-events-auto max-w-80 rounded-lg border border-destructive/50 bg-card/95 px-3 py-2 text-xs text-destructive shadow-lg">
+            {uploadError}
+          </div>
+        )}
+      </div>
+
+      {/* Basemap switcher */}
+      <div className="pointer-events-none absolute bottom-8 left-2 z-[1100]">
+        <BasemapSwitcher value={basemapId} onChange={setBasemapId} />
+      </div>
     </div>
   );
 }
