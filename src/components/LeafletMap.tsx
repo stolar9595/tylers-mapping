@@ -111,7 +111,20 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
             if (!r.ok) throw new Error(`HTTP ${r.status}`);
             return r.json();
           })
-          .then((data) => layer.addData(data as GeoJSON.GeoJSON))
+          .then((data: GeoJSON.GeoJSON) => {
+            // Add feature-by-feature so one malformed geometry can't break the layer.
+            if (data.type === "FeatureCollection") {
+              for (const f of data.features) {
+                try {
+                  layer.addData(f);
+                } catch {
+                  /* skip malformed feature */
+                }
+              }
+            } else {
+              layer.addData(data);
+            }
+          })
           .catch((err) => console.error(`Failed to load GeoJSON layer ${def.name}:`, err));
       }
       return layer;
