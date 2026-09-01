@@ -82,8 +82,8 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
       });
     }
     case "geojson": {
-      if (!def.geojson) return null;
-      return L.geoJSON(def.geojson, {
+      if (!def.geojson && !def.url) return null;
+      const layer = L.geoJSON(def.geojson ?? undefined, {
         style: () => ({
           opacity: def.opacity,
           color: def.color,

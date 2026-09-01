@@ -65,8 +65,8 @@ export const STARTER_LAYERS: OverlayLayer[] = [
   {
     id: "world-countries",
     name: "World Countries",
-    type: "esri-feature",
-    url: "https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/World_Countries_(Generalized)/FeatureServer/0",
+    type: "geojson",
+    url: "https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json",
     visible: false,
     opacity: 0.8,
     color: "#f59e0b",
