@@ -14,7 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      catalog_datasets: {
+        Row: {
+          category: string
+          color: string
+          created_at: string
+          description: string
+          id: string
+          name: string
+          provider: string
+          type: string
+          updated_at: string
+          url: string
+          wms_layers: string | null
+        }
+        Insert: {
+          category?: string
+          color?: string
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          provider?: string
+          type?: string
+          updated_at?: string
+          url: string
+          wms_layers?: string | null
+        }
+        Update: {
+          category?: string
+          color?: string
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          provider?: string
+          type?: string
+          updated_at?: string
+          url?: string
+          wms_layers?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
