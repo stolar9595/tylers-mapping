@@ -1,0 +1,298 @@
+import { useRef, useState } from "react";
+import {
+  Eye,
+  EyeOff,
+  Layers,
+  Loader2,
+  Map as MapIcon,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+
+import { BASEMAPS, detectServiceType, type OverlayLayer } from "@/lib/map-layers";
+
+export interface SearchResult {
+  display_name: string;
+  lat: string;
+  lon: string;
+}
+
+const panelClass =
+  "pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
+
+export function SearchBox({
+  onPick,
+}: {
+  onPick: (r: { lat: number; lng: number; label: string }) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function runSearch(e?: React.FormEvent) {
+    e?.preventDefault();
+    const query = q.trim();
+    if (!query) return;
+    setBusy(true);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(query)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      setResults((await res.json()) as SearchResult[]);
+    } catch {
+      setResults([]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={`${panelClass} w-80 max-w-[calc(100vw-2rem)]`}>
+      <form onSubmit={runSearch} className="flex items-center gap-2 px-3 py-2">
+        {busy ? (
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+        ) : (
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        )}
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search places or addresses…"
+          className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        {results.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setResults([])}
+            className="text-muted-foreground hover:text-foreground"
+            aria-label="Clear results"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </form>
+      {results.length > 0 && (
+        <ul className="max-h-64 overflow-auto border-t border-border">
+          {results.map((r, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => {
+                  onPick({ lat: Number(r.lat), lng: Number(r.lon), label: r.display_name });
+                  setResults([]);
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-foreground hover:bg-accent"
+              >
+                {r.display_name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function LayerPanel({
+  overlays,
+  onToggle,
+  onOpacity,
+  onRemove,
+  onAddUrl,
+  onUploadFile,
+  uploading,
+}: {
+  overlays: OverlayLayer[];
+  onToggle: (id: string) => void;
+  onOpacity: (id: string, opacity: number) => void;
+  onRemove: (id: string) => void;
+  onAddUrl: (url: string, wmsLayers: string) => string | null;
+  onUploadFile: (file: File) => void;
+  uploading: boolean;
+}) {
+  const [open, setOpen] = useState(true);
+  const [url, setUrl] = useState("");
+  const [wmsLayers, setWmsLayers] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className={`${panelClass} flex max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] flex-col`}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-semibold text-foreground"
+      >
+        <Layers className="h-4 w-4" />
+        Layers
+        <span className="ml-auto text-xs font-normal text-muted-foreground">
+          {overlays.filter((o) => o.visible).length} active
+        </span>
+      </button>
+
+      {open && (
+        <div className="overflow-auto border-t border-border">
+          <ul className="divide-y divide-border">
+            {overlays.map((o) => (
+              <li key={o.id} className="px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onToggle(o.id)}
+                    className="text-muted-foreground hover:text-foreground"
+                    aria-label={o.visible ? "Hide layer" : "Show layer"}
+                  >
+                    {o.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </button>
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-foreground">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: o.color }}
+                    />
+                    <span className="truncate">{o.name}</span>
+                  </span>
+                  {!o.builtin && (
+                    <button
+                      type="button"
+                      onClick={() => onRemove(o.id)}
+                      className="ml-auto text-muted-foreground hover:text-destructive"
+                      aria-label="Remove layer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                {o.visible && (
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={1}
+                    step={0.05}
+                    value={o.opacity}
+                    onChange={(e) => onOpacity(o.id, Number(e.target.value))}
+                    className="mt-1.5 w-full accent-primary"
+                    aria-label="Opacity"
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+
+          <div className="space-y-2 border-t border-border px-3 py-2.5">
+            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+              Add from ArcGIS / WMS URL
+            </p>
+            <input
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://…/FeatureServer/0"
+              className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
+            />
+            {url.toLowerCase().includes("wms") && (
+              <input
+                value={wmsLayers}
+                onChange={(e) => setWmsLayers(e.target.value)}
+                placeholder="WMS layer name(s)"
+                className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
+              />
+            )}
+            {error && <p className="text-xs text-destructive">{error}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const err = onAddUrl(url.trim(), wmsLayers.trim());
+                  setError(err);
+                  if (!err) {
+                    setUrl("");
+                    setWmsLayers("");
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add layer
+              </button>
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-md border border-input px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
+              >
+                {uploading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Upload className="h-3.5 w-3.5" />
+                )}
+                Upload GeoJSON / CSV
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".geojson,.json,.csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onUploadFile(f);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BasemapSwitcher({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = BASEMAPS.find((b) => b.id === value) ?? BASEMAPS[0]!;
+
+  return (
+    <div className={`${panelClass} relative`}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-foreground"
+      >
+        <MapIcon className="h-4 w-4" />
+        <span className="max-w-36 truncate text-xs">{current.name}</span>
+      </button>
+      {open && (
+        <ul className="absolute right-0 bottom-full mb-2 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+          {BASEMAPS.map((b) => (
+            <li key={b.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(b.id);
+                  setOpen(false);
+                }}
+                className={`w-full px-3 py-2 text-left text-xs hover:bg-accent ${
+                  b.id === value ? "font-semibold text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                {b.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function AddLayerHelper({ url }: { url: string }) {
+  const type = detectServiceType(url);
+  return <span className="hidden">{type}</span>;
+}
