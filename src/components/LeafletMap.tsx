@@ -84,8 +84,8 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
     case "geojson": {
       if (!def.geojson) return null;
       return L.geoJSON(def.geojson, {
-        opacity: def.opacity,
         style: () => ({
+          opacity: def.opacity,
           color: def.color,
           weight: 2,
           fillColor: def.color,
@@ -163,7 +163,7 @@ export default function LeafletMap({ basemapId, overlays, flyTo }: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const def = BASEMAPS.find((b) => b.id === basemapId) ?? BASEMAPS[0];
+    const def = BASEMAPS.find((b) => b.id === basemapId) ?? BASEMAPS[0]!;
     if (basemapRef.current) map.removeLayer(basemapRef.current);
     basemapRef.current = L.tileLayer(def.url, {
       attribution: def.attribution,
