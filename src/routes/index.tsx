@@ -130,19 +130,17 @@ function MapViewerPage() {
     const name =
       decodeURIComponent(url.split("/").filter(Boolean).slice(-2).join(" / ")).slice(0, 48) ||
       "Service layer";
-    setOverlays((prev) => [
-      ...prev,
-      {
-        id,
-        name,
-        type,
-        url,
-        wmsLayers: type === "wms" ? wmsLayers : undefined,
-        visible: true,
-        opacity: 0.85,
-        color: UPLOAD_COLORS[prev.length % UPLOAD_COLORS.length]!,
-      },
-    ]);
+    const layer: OverlayLayer = {
+      id,
+      name,
+      type,
+      url,
+      visible: true,
+      opacity: 0.85,
+      color: UPLOAD_COLORS[overlays.length % UPLOAD_COLORS.length]!,
+    };
+    if (type === "wms") layer.wmsLayers = wmsLayers;
+    setOverlays((prev) => [...prev, layer]);
     return null;
   }
 
