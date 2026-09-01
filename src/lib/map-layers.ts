@@ -209,6 +209,7 @@ export function saveStoredUploads(uploads: StoredUpload[]) {
 /** Detect layer type from a pasted service URL. */
 export function detectServiceType(url: string): OverlayType | null {
   const u = url.toLowerCase();
+  if (u.includes("{z}") && u.includes("{x}") && u.includes("{y}")) return "tile";
   if (u.includes("featureserver")) return "esri-feature";
   if (u.includes("mapserver")) return "esri-dynamic";
   if (u.includes("wms") || u.includes("service=wms")) return "wms";
