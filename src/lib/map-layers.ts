@@ -43,23 +43,94 @@ export const BASEMAPS: BasemapDef[] = [
   },
 ];
 
-export type OverlayType = "esri-feature" | "esri-dynamic" | "wms" | "geojson";
+export type OverlayType = "esri-feature" | "esri-dynamic" | "wms" | "geojson" | "tile";
 
 export interface OverlayLayer {
   id: string;
   name: string;
   type: OverlayType;
-  /** Service URL for esri-* / wms layers */
+  /** Service URL for esri-* / wms / tile layers ({z}/{x}/{y} template for tile) */
   url?: string;
   /** WMS layer names (comma-separated) */
   wmsLayers?: string;
   /** GeoJSON payload for uploaded/fetched layers */
   geojson?: GeoJSON.GeoJSON;
+  /** Attribution string for raster tile overlays */
+  attribution?: string;
+  maxZoom?: number;
   visible: boolean;
   opacity: number;
   color: string;
   builtin?: boolean;
 }
+
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+export interface TileOverlayDef {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  color: string;
+}
+
+/** OpenStreetMap raster tile layers usable as overlays on top of other data. */
+export const OSM_TILE_OVERLAYS: TileOverlayDef[] = [
+  {
+    id: "osm-standard",
+    name: "OSM Standard",
+    description: "Roads, parks, buildings and labels — the classic OSM Carto style.",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: OSM_ATTRIBUTION,
+    maxZoom: 19,
+    color: "#7dd3fc",
+  },
+  {
+    id: "osm-humanitarian",
+    name: "OSM Humanitarian",
+    description: "HOT style with strong emphasis on roads, paths and buildings.",
+    url: "https://tile-a.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+    attribution: `${OSM_ATTRIBUTION}, tiles by <a href="https://www.hotosm.org/">HOT</a>`,
+    maxZoom: 19,
+    color: "#fca5a5",
+  },
+  {
+    id: "osm-cyclosm",
+    name: "CyclOSM (paths & parks)",
+    description: "Cycle-oriented OSM rendering that highlights parks, trails and paths.",
+    url: "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png",
+    attribution: `${OSM_ATTRIBUTION}, tiles by <a href="https://www.cyclosm.org/">CyclOSM</a>`,
+    maxZoom: 18,
+    color: "#86efac",
+  },
+  {
+    id: "osm-topo",
+    name: "OpenTopoMap (OSM relief)",
+    description: "OSM data with contours and hillshading for terrain context.",
+    url: "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
+    attribution: `${OSM_ATTRIBUTION}, SRTM | tiles by <a href="https://opentopomap.org/">OpenTopoMap</a>`,
+    maxZoom: 17,
+    color: "#fdba74",
+  },
+];
+
+export function tileOverlayToLayer(def: TileOverlayDef): OverlayLayer {
+  return {
+    id: def.id,
+    name: def.name,
+    type: "tile",
+    url: def.url,
+    attribution: def.attribution,
+    maxZoom: def.maxZoom,
+    visible: true,
+    opacity: 0.75,
+    color: def.color,
+  };
+}
+
 
 export const STARTER_LAYERS: OverlayLayer[] = [
   {
