@@ -12,7 +12,12 @@ import {
   X,
 } from "lucide-react";
 
-import { BASEMAPS, detectServiceType, type OverlayLayer } from "@/lib/map-layers";
+import {
+  BASEMAPS,
+  OSM_TILE_OVERLAYS,
+  detectServiceType,
+  type OverlayLayer,
+} from "@/lib/map-layers";
 
 export interface SearchResult {
   display_name: string;
@@ -103,6 +108,7 @@ export function LayerPanel({
   onOpacity,
   onRemove,
   onAddUrl,
+  onAddTile,
   onUploadFile,
   uploading,
 }: {
@@ -111,6 +117,7 @@ export function LayerPanel({
   onOpacity: (id: string, opacity: number) => void;
   onRemove: (id: string) => void;
   onAddUrl: (url: string, wmsLayers: string) => string | null;
+  onAddTile: (id: string) => string | null;
   onUploadFile: (file: File) => void;
   uploading: boolean;
 }) {
@@ -181,6 +188,34 @@ export function LayerPanel({
               </li>
             ))}
           </ul>
+
+          <div className="space-y-2 border-t border-border px-3 py-2.5">
+            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+              OpenStreetMap tile layers
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {OSM_TILE_OVERLAYS.map((t) => {
+                const added = overlays.some((o) => o.id === t.id);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    title={t.description}
+                    disabled={added}
+                    onClick={() => setError(onAddTile(t.id))}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      added
+                        ? "border-primary/60 bg-primary/15 text-primary"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {added ? "✓ " : "+ "}
+                    {t.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           <div className="space-y-2 border-t border-border px-3 py-2.5">
             <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">

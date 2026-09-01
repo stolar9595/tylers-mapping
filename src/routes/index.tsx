@@ -1,11 +1,9 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
-import {
-  DATASET_CATALOG,
-  catalogToOverlay,
-  loadCatalogSelection,
-  saveCatalogSelection,
-} from "@/lib/dataset-catalog";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
+import { catalogToOverlay, listCatalogDatasets } from "@/lib/catalog.functions";
 
 import Papa from "papaparse";
 import type * as GeoJSON from "geojson";
@@ -13,7 +11,9 @@ import type * as GeoJSON from "geojson";
 import { BasemapSwitcher, LayerPanel, SearchBox } from "@/components/MapPanels";
 import type { FlyToTarget } from "@/components/LeafletMap";
 import {
+  OSM_TILE_OVERLAYS,
   STARTER_LAYERS,
+  tileOverlayToLayer,
   UPLOAD_COLORS,
   detectServiceType,
   loadStoredUploads,
@@ -106,13 +106,31 @@ function MapViewerPage() {
     ]);
   }, []);
 
-  // Restore datasets picked from the catalog page.
+  // Datasets picked from the (database-backed) catalog page.
+  const fetchCatalog = useServerFn(listCatalogDatasets);
+  const { data: catalog } = useQuery({
+    queryKey: ["catalog-datasets"],
+    queryFn: () => fetchCatalog(),
+  });
+
   useEffect(() => {
+    if (!catalog) return;
     const ids = loadCatalogSelection();
     if (ids.length === 0) return;
-    const layers = DATASET_CATALOG.filter((d) => ids.includes(d.id)).map(catalogToOverlay);
-    setOverlays((prev) => [...prev, ...layers.filter((l) => !prev.some((o) => o.id === l.id))]);
-  }, []);
+    const layers = catalog.filter((d) => ids.includes(d.id)).map(catalogToOverlay);
+    setOverlays((prev) => [
+      ...prev,
+      ...layers.filter((l) => !prev.some((o) => o.id === l.id)),
+    ]);
+  }, [catalog]);
+
+  function addTileOverlay(id: string): string | null {
+    const def = OSM_TILE_OVERLAYS.find((t) => t.id === id);
+    if (!def) return "Unknown tile layer.";
+    if (overlays.some((o) => o.id === def.id)) return "That layer is already added.";
+    setOverlays((prev) => [...prev, tileOverlayToLayer(def)]);
+    return null;
+  }
 
   function patch(id: string, change: Partial<OverlayLayer>) {
     setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...change } : o)));
@@ -285,6 +303,7 @@ function MapViewerPage() {
           onOpacity={(id, opacity) => patch(id, { opacity })}
           onRemove={removeLayer}
           onAddUrl={addServiceLayer}
+          onAddTile={addTileOverlay}
           onUploadFile={handleUpload}
         />
         {uploadError && (
