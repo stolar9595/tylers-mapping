@@ -1,3 +1,5 @@
+import type * as GeoJSON from "geojson";
+
 // SSR-safe shared map data: basemaps, overlay definitions, uploaded datasets.
 // No browser-only imports here — safe to import from routes and the lazy map.
 
