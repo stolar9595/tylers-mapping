@@ -72,6 +72,14 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
       if (!def.url) return null;
       return esri.dynamicMapLayer({ url: def.url, opacity: def.opacity, f: "image" });
     }
+    case "tile": {
+      if (!def.url) return null;
+      return L.tileLayer(def.url, {
+        opacity: def.opacity,
+        maxZoom: def.maxZoom ?? 19,
+        ...(def.attribution ? { attribution: def.attribution } : {}),
+      });
+    }
     case "wms": {
       if (!def.url || !def.wmsLayers) return null;
       return L.tileLayer.wms(def.url, {
@@ -81,6 +89,7 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
         opacity: def.opacity,
       });
     }
+
     case "geojson": {
       if (!def.geojson && !def.url) return null;
       const layer = L.geoJSON(def.geojson ?? undefined, {
