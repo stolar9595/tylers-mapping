@@ -1,5 +1,12 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ClientOnly, createFileRoute } from "@tanstack/react-router";
+import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
+import {
+  DATASET_CATALOG,
+  catalogToOverlay,
+  loadCatalogSelection,
+  saveCatalogSelection,
+} from "@/lib/dataset-catalog";
+
 import Papa from "papaparse";
 import type * as GeoJSON from "geojson";
 
@@ -99,6 +106,14 @@ function MapViewerPage() {
     ]);
   }, []);
 
+  // Restore datasets picked from the catalog page.
+  useEffect(() => {
+    const ids = loadCatalogSelection();
+    if (ids.length === 0) return;
+    const layers = DATASET_CATALOG.filter((d) => ids.includes(d.id)).map(catalogToOverlay);
+    setOverlays((prev) => [...prev, ...layers.filter((l) => !prev.some((o) => o.id === l.id))]);
+  }, []);
+
   function patch(id: string, change: Partial<OverlayLayer>) {
     setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...change } : o)));
   }
@@ -114,9 +129,13 @@ function MapViewerPage() {
     setOverlays((prev) => {
       const next = prev.filter((o) => o.id !== id);
       persistUploads(next);
+      saveCatalogSelection(
+        loadCatalogSelection().filter((catId) => catId !== id),
+      );
       return next;
     });
   }
+
 
   function addServiceLayer(url: string, wmsLayers: string): string | null {
     if (!url) return "Enter a service URL.";
@@ -242,7 +261,14 @@ function MapViewerPage() {
           <p className="text-[11px] text-muted-foreground">
             ArcGIS · WMS · GeoJSON · OpenStreetMap
           </p>
+          <Link
+            to="/catalog"
+            className="mt-1 inline-block text-[11px] font-semibold text-primary hover:underline"
+          >
+            Browse dataset catalog →
+          </Link>
         </div>
+
         <SearchBox onPick={(r) => setFlyTo({ ...r, zoom: 12 })} />
       </header>
 
