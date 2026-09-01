@@ -99,6 +99,14 @@ function MapViewerPage() {
     ]);
   }, []);
 
+  // Restore datasets picked from the catalog page.
+  useEffect(() => {
+    const ids = loadCatalogSelection();
+    if (ids.length === 0) return;
+    const layers = DATASET_CATALOG.filter((d) => ids.includes(d.id)).map(catalogToOverlay);
+    setOverlays((prev) => [...prev, ...layers.filter((l) => !prev.some((o) => o.id === l.id))]);
+  }, []);
+
   function patch(id: string, change: Partial<OverlayLayer>) {
     setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...change } : o)));
   }
@@ -114,9 +122,13 @@ function MapViewerPage() {
     setOverlays((prev) => {
       const next = prev.filter((o) => o.id !== id);
       persistUploads(next);
+      saveCatalogSelection(
+        loadCatalogSelection().filter((catId) => catId !== id),
+      );
       return next;
     });
   }
+
 
   function addServiceLayer(url: string, wmsLayers: string): string | null {
     if (!url) return "Enter a service URL.";
