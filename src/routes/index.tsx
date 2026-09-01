@@ -261,7 +261,14 @@ function MapViewerPage() {
           <p className="text-[11px] text-muted-foreground">
             ArcGIS · WMS · GeoJSON · OpenStreetMap
           </p>
+          <Link
+            to="/catalog"
+            className="mt-1 inline-block text-[11px] font-semibold text-primary hover:underline"
+          >
+            Browse dataset catalog →
+          </Link>
         </div>
+
         <SearchBox onPick={(r) => setFlyTo({ ...r, zoom: 12 })} />
       </header>
 
