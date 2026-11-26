@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Eye,
   EyeOff,
@@ -56,7 +56,7 @@ export function SearchBox({
   }
 
   return (
-    <div className={`${panelClass} w-80 max-w-[calc(100vw-2rem)]`}>
+    <div className={`${panelClass} w-full sm:w-80`}>
       <form onSubmit={runSearch} className="flex items-center gap-2 px-3 py-2">
         {busy ? (
           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
@@ -122,13 +122,16 @@ export function LayerPanel({
   uploading: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (window.innerWidth < 640) setOpen(false);
+  }, []);
   const [url, setUrl] = useState("");
   const [wmsLayers, setWmsLayers] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className={`${panelClass} flex max-h-[70vh] w-80 max-w-[calc(100vw-2rem)] flex-col`}>
+    <div className={`${panelClass} flex max-h-[55dvh] sm:max-h-[70vh] w-full sm:w-80 flex-col`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

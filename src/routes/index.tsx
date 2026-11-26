@@ -250,7 +250,7 @@ function MapViewerPage() {
   }
 
   return (
-    <div className="dark relative h-screen w-screen overflow-hidden bg-background">
+    <div className="dark relative h-dvh w-full overflow-hidden bg-background">
       {/* Map (browser-only) */}
       <div className="absolute inset-0">
         <ClientOnly
@@ -273,8 +273,9 @@ function MapViewerPage() {
       </div>
 
       {/* Header */}
-      <header className="pointer-events-none absolute top-3 left-3 z-[1100] flex flex-col gap-2">
-        <div className="pointer-events-auto w-fit rounded-xl border border-border bg-card/90 px-3 py-2 shadow-lg backdrop-blur">
+      <div className="pointer-events-none absolute inset-x-2 top-2 z-[1100] flex flex-col gap-2 sm:inset-x-3 sm:top-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className="flex min-w-0 flex-col gap-2">
+        <div className="pointer-events-auto w-full sm:w-fit rounded-xl border border-border bg-card/90 px-3 py-2 shadow-lg backdrop-blur">
           <h1 className="text-sm font-bold tracking-tight text-foreground">GIS Map Viewer</h1>
           <p className="text-[11px] text-muted-foreground">
             ArcGIS · WMS · GeoJSON · OpenStreetMap
@@ -291,7 +292,7 @@ function MapViewerPage() {
       </header>
 
       {/* Layer panel */}
-      <div className="pointer-events-none absolute top-3 right-3 z-[1100] flex flex-col items-end gap-2">
+      <div className="flex min-w-0 flex-col items-stretch gap-2 sm:items-end">
         <LayerPanel
           overlays={overlays}
           uploading={uploading}
@@ -311,6 +312,7 @@ function MapViewerPage() {
             {uploadError}
           </div>
         )}
+      </div>
       </div>
 
       {/* Basemap switcher */}
