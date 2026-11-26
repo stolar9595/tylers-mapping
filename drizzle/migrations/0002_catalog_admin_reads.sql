@@ -1,0 +1,2 @@
+DROP POLICY "Signed-in users can view catalog" ON public.catalog_datasets;
+CREATE POLICY "Admins can view catalog" ON public.catalog_datasets FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
