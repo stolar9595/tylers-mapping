@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -61,13 +62,19 @@ function toDataset(row: Row): CatalogDataset {
 
 const SELECT_COLS = "id,name,provider,category,description,type,url,wms_layers,color";
 
-/** Public read: catalog is readable by anyone. */
+/** Catalog read: signed-in users only (RLS); visitors get an empty list. */
 export const listCatalogDatasets = createServerFn({ method: "GET" }).handler(
   async (): Promise<CatalogDataset[]> => {
+    const authHeader = getRequest()?.headers.get("authorization") ?? "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+    if (token.split(".").length !== 3) return [];
     const supabase = createClient<Database>(
       process.env["SUPABASE_URL"]!,
       process.env["SUPABASE_PUBLISHABLE_KEY"]!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
+      {
+        global: { headers: { Authorization: `Bearer ${token}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      },
     );
     const { data, error } = await supabase
       .from("catalog_datasets")
