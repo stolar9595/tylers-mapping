@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
 import { catalogToOverlay, listCatalogDatasets } from "@/lib/catalog.functions";
 
@@ -14,6 +16,7 @@ import { DrawToolbar, SessionControls } from "@/components/MapTools";
 import { loadSession, saveSession, setSessionPublic, type MapState } from "@/lib/map-sessions";
 import type { Drawing } from "@/lib/measure";
 import {
+  BASEMAPS,
   OSM_TILE_OVERLAYS,
   STARTER_LAYERS,
   tileOverlayToLayer,
@@ -212,6 +215,38 @@ function MapViewerPage() {
     setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...change } : o)));
   }
 
+  function changeBasemap(id: string) {
+    if (typeof id !== "string" || !BASEMAPS.some((b) => b.id === id)) throw new Error("Unknown basemap; use an ID from read_map_view.");
+    setBasemapId(id);
+  }
+
+  function setLayerVisible(id: string, visible: boolean) {
+    if (typeof id !== "string" || typeof visible !== "boolean") throw new Error("A layer ID and boolean visible value are required.");
+    const layer = overlays.find((o) => o.id === id);
+    if (!layer) throw new Error("That layer is not in the current map.");
+    patch(id, { visible });
+  }
+
+  useWebMCP({
+    name: "read_map_view",
+    description: "Read the current map's layer IDs, visibility, basemap choices and drawing count, including unsaved local layers.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: () => runWebMCPTool("read_map_view", () => `Basemap: ${basemapId}. Choices: ${BASEMAPS.map((b) => `${b.id}: ${b.name}`).join("; ")}. Drawings: ${drawings.length}. Layers:\n${overlays.map((l) => `${l.id}: ${l.name} (${l.visible ? "shown" : "hidden"})`).join("\n")}`),
+  });
+  useWebMCP({
+    name: "set_map_basemap",
+    description: "Change the current map's basemap using a basemap ID returned by read_map_view; does not save the map.",
+    inputSchema: { type: "object", properties: { id: { type: "string", description: "Basemap ID from read_map_view." } }, required: ["id"], additionalProperties: false },
+    execute: ({ id }: { id: string }) => runWebMCPTool("set_map_basemap", () => { changeBasemap(id); return "Basemap updated in the current view."; }),
+  });
+  useWebMCP({
+    name: "set_layer_visibility",
+    description: "Show or hide an existing layer in the current map; use a layer ID from read_map_view. Does not save the map.",
+    inputSchema: { type: "object", properties: { id: { type: "string", description: "Layer ID from read_map_view." }, visible: { type: "boolean", description: "True to show the layer; false to hide it." } }, required: ["id", "visible"], additionalProperties: false },
+    execute: ({ id, visible }: { id: string; visible: boolean }) => runWebMCPTool("set_layer_visibility", () => { setLayerVisible(id, visible); return "Layer visibility updated."; }),
+  });
+
   function persistUploads(next: OverlayLayer[]) {
     const uploads: StoredUpload[] = next
       .filter((o) => !o.builtin && o.geojson)
@@ -398,11 +433,10 @@ function MapViewerPage() {
         <LayerPanel
           overlays={overlays}
           uploading={uploading}
-          onToggle={(id) =>
-            setOverlays((prev) =>
-              prev.map((o) => (o.id === id ? { ...o, visible: !o.visible } : o)),
-            )
-          }
+          onToggle={(id) => {
+            const layer = overlays.find((o) => o.id === id);
+            if (layer) setLayerVisible(id, !layer.visible);
+          }}
           onOpacity={(id, opacity) => patch(id, { opacity })}
           onRemove={removeLayer}
           onAddUrl={addServiceLayer}
@@ -419,7 +453,7 @@ function MapViewerPage() {
 
       {/* Basemap switcher */}
       <div className="pointer-events-none absolute bottom-8 left-2 z-[1100]">
-        <BasemapSwitcher value={basemapId} onChange={setBasemapId} />
+        <BasemapSwitcher value={basemapId} onChange={changeBasemap} />
       </div>
     </div>
   );

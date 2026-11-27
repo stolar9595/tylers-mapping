@@ -16,3 +16,6 @@
 - Measurement math lives in `src/lib/measure.ts` with tests in `src/test/` (run `bun test src/test`). Why: logic the user relies on.
 - First-account admin setup uses authenticated, no-argument database RPCs with a locked singleton and earliest confirmed-account validation; never accept a caller-supplied user ID. Why: prevent concurrent claims, privilege escalation, and reopening setup after admin removal.
 - Bootstrap security integration tests execute the production migration in isolated PGlite PostgreSQL with synthetic accounts. Why: test the actual permission boundary without consuming the owner's one-time claim.
+- MCP uses SDK-generated TanStack routes and OAuth client-claim verification; all database tools use a lazy caller-scoped client and own-map filters. Why: preserve identity and RLS without exposing browser sessions or widening public access.
+- Browser-local tools use useWebMCP in their owning screens, shared UI actions, and static fail-open telemetry; omit consequential actions. Why: keep screen permissions and tool lifetimes aligned with the normal UI.
+- Sign-in validates local return paths once and preserves them through password, email confirmation and existing social providers. Why: consent requests must survive every offered login method without open redirects.

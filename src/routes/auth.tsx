@@ -5,8 +5,10 @@ import { ArrowLeft, Loader2, LogIn } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
+import { oauthReturnPath } from "@/lib/oauth-return-path";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (s: Record<string, unknown>): { next?: string } => s['next'] === undefined ? {} : { next: oauthReturnPath(s['next']) },
   head: () => ({
     meta: [
       { title: "Sign in — GIS Map Viewer Accounts" },
@@ -29,6 +31,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const next = Route.useSearch().next ?? "/catalog";
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -38,9 +41,9 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: "/catalog" });
+      if (data.user) navigate({ href: next });
     });
-  }, [navigate]);
+  }, [navigate, next]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,15 +55,15 @@ function AuthPage() {
         const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: new URL(next, window.location.origin).href },
         });
         if (err) throw err;
-        if (data.session) navigate({ to: "/catalog" });
+        if (data.session) navigate({ href: next });
         else setMessage("Check your email to confirm your account, then sign in. First-account admin setup is on the dataset catalog page.");
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
-        navigate({ to: "/catalog" });
+        navigate({ href: next });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -72,14 +75,14 @@ function AuthPage() {
   async function google() {
     setError(null);
     const result = await lovable.auth.signInWithOAuth("google", {
-      redirect_uri: window.location.origin,
+      redirect_uri: new URL(next, window.location.origin).href,
     });
     if (result.error) {
       setError("Google sign-in failed. Try again.");
       return;
     }
     if (result.redirected) return;
-    navigate({ to: "/catalog" });
+    navigate({ href: next });
   }
 
   return (

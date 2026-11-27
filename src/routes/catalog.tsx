@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useWebMCP } from "use-webmcp-tool";
+import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import {
   ArrowLeft,
   Check,
@@ -141,6 +143,26 @@ function CatalogPage() {
         .includes(q);
     });
   }, [datasets, query, category]);
+
+  function filterCatalog(search: string, nextCategory: string) {
+    if (typeof search !== "string") throw new Error("Search must be text.");
+    if (typeof nextCategory !== "string" || !["All", ...categories].includes(nextCategory)) throw new Error("Unknown category; use a category from read_catalog_view.");
+    setQuery(search);
+    setCategory(nextCategory);
+  }
+  useWebMCP({
+    name: "read_catalog_view",
+    description: "Read datasets currently shown in the catalog and available filter categories, respecting the current search and category.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, untrustedContentHint: true },
+    execute: () => runWebMCPTool("read_catalog_view", () => isLoading ? "Catalog is loading." : `Categories: ${["All", ...categories].join("; ")}.\n${results.length ? results.slice(0, 100).map((d) => `${d.id}: ${d.name} (${d.category}) — ${d.url}`).join("\n") : "No datasets match the current filters."}`),
+  });
+  useWebMCP({
+    name: "filter_catalog_view",
+    description: "Change the catalog's search and category filter using a category returned by read_catalog_view.",
+    inputSchema: { type: "object", properties: { search: { type: "string", description: "Search text; an empty string clears the search." }, category: { type: "string", description: "Exact category name, or All." } }, required: ["search", "category"], additionalProperties: false },
+    execute: ({ search, category: nextCategory }: { search: string; category: string }) => runWebMCPTool("filter_catalog_view", () => { if (isLoading) throw new Error("Catalog is still loading."); filterCatalog(search, nextCategory); return "Catalog filters updated."; }),
+  });
 
   const saveMutation = useMutation({
     mutationFn: async (f: FormState) => {
@@ -389,7 +411,7 @@ function CatalogPage() {
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => filterCatalog(e.target.value, category)}
               placeholder="Search datasets, providers, topics…"
               aria-label="Search datasets"
               className="w-full rounded-lg border border-border bg-card py-2 pr-3 pl-9 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-primary"
@@ -400,7 +422,7 @@ function CatalogPage() {
               <button
                 key={c}
                 type="button"
-                onClick={() => setCategory(c)}
+                onClick={() => filterCatalog(query, c)}
                 className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                   category === c
                     ? "border-primary bg-primary text-primary-foreground"
