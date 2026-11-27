@@ -117,7 +117,7 @@ function MapViewerPage() {
     setOverlays(st.overlays ?? STARTER_LAYERS);
     setDrawings(st.drawings ?? []);
     if (st.view) setJumpView({ ...st.view });
-    setSession({ id, name: loaded.name, isMine: loaded.isMine, isPublic: false });
+    setSession({ id, name: loaded.name, isMine: loaded.isMine, isPublic: loaded.isPublic });
     setMapParam(id);
   }
 
@@ -139,7 +139,11 @@ function MapViewerPage() {
     await setSessionPublic(session.id, true);
     setSession((s) => ({ ...s, isPublic: true }));
     const url = `${window.location.origin}/?map=${session.id}`;
-    await navigator.clipboard?.writeText(url).catch(() => undefined);
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      throw new Error(`Map shared. Copy this link: ${url}`);
+    }
   }
 
   function newMap() {
@@ -158,6 +162,7 @@ function MapViewerPage() {
 
   // Restore persisted uploads after hydration (storage read must not run during SSR).
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("map")) return;
     const stored = loadStoredUploads();
     if (stored.length === 0) return;
     setOverlays((prev) => [
@@ -185,6 +190,7 @@ function MapViewerPage() {
 
   useEffect(() => {
     if (!catalog) return;
+    if (new URLSearchParams(window.location.search).has("map")) return;
     const ids = loadCatalogSelection();
     if (ids.length === 0) return;
     const layers = catalog.filter((d) => ids.includes(d.id)).map(catalogToOverlay);

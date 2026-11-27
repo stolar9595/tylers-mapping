@@ -29,11 +29,11 @@ export async function listMySessions(): Promise<MapSessionSummary[]> {
   return (data ?? []).map((r) => ({ id: r.id, name: r.name, isPublic: r.is_public, updatedAt: r.updated_at }));
 }
 
-export async function loadSession(id: string): Promise<{ name: string; state: MapState; isMine: boolean } | null> {
-  const { data, error } = await supabase.from("map_sessions").select("name,state,user_id").eq("id", id).maybeSingle();
+export async function loadSession(id: string): Promise<{ name: string; state: MapState; isMine: boolean; isPublic: boolean } | null> {
+  const { data, error } = await supabase.from("map_sessions").select("name,state,user_id,is_public").eq("id", id).maybeSingle();
   if (error || !data) return null;
   const { data: u } = await supabase.auth.getUser();
-  return { name: data.name, state: data.state as unknown as MapState, isMine: u.user?.id === data.user_id };
+  return { name: data.name, state: data.state as unknown as MapState, isMine: u.user?.id === data.user_id, isPublic: data.is_public };
 }
 
 export async function saveSession(id: string | null, name: string, state: MapState): Promise<string> {
@@ -41,7 +41,7 @@ export async function saveSession(id: string | null, name: string, state: MapSta
   if (!u.user) throw new Error("Sign in to save maps.");
   const payload = { name, state: state as unknown as Json };
   if (id) {
-    const { error } = await supabase.from("map_sessions").update(payload).eq("id", id);
+    const { error } = await supabase.from("map_sessions").update(payload).eq("id", id).eq("user_id", u.user.id).select("id").single();
     if (error) throw new Error(error.message);
     return id;
   }
@@ -55,7 +55,7 @@ export async function saveSession(id: string | null, name: string, state: MapSta
 }
 
 export async function setSessionPublic(id: string, isPublic: boolean) {
-  const { error } = await supabase.from("map_sessions").update({ is_public: isPublic }).eq("id", id);
+  const { error } = await supabase.from("map_sessions").update({ is_public: isPublic }).eq("id", id).select("id").single();
   if (error) throw new Error(error.message);
 }
 

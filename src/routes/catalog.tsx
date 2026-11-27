@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
+import { AdminSetup, useAdminSetup } from "@/components/AdminSetup";
+import { Button } from "@/components/ui/button";
 import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
 import {
   createCatalogDataset,
@@ -84,6 +86,7 @@ const EMPTY_FORM: FormState = {
 
 function CatalogPage() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All");
   const [selected, setSelected] = useState<string[]>([]);
@@ -91,6 +94,8 @@ function CatalogPage() {
   const [signedIn, setSignedIn] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const adminSetup = useAdminSetup(signedIn);
+  const isAdmin = signedIn && adminSetup.data === "admin";
 
   const list = useServerFn(listCatalogDatasets);
   const create = useServerFn(createCatalogDataset);
@@ -104,12 +109,22 @@ function CatalogPage() {
 
   useEffect(() => {
     setSelected(loadCatalogSelection());
-    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) =>
-      setSignedIn(!!session),
-    );
+    supabase.auth.getUser().then(({ data }) => setSignedIn(!!data.user));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      queryClient.removeQueries({ queryKey: ["admin-setup"] });
+      setForm(null);
+      setSignedIn(!!session);
+    });
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [queryClient]);
+
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    await navigate({ to: "/auth", replace: true });
+  }
 
   const categories = useMemo(
     () => Array.from(new Set(datasets.map((d) => d.category))).sort(),
@@ -221,7 +236,7 @@ function CatalogPage() {
           </div>
           {signedIn ? (
             <div className="flex items-center gap-2">
-              <button
+              {isAdmin && <Button
                 type="button"
                 onClick={() => {
                   setFormError(null);
@@ -230,14 +245,14 @@ function CatalogPage() {
                 className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
               >
                 <Plus className="h-3.5 w-3.5" /> New dataset
-              </button>
-              <button
+              </Button>}
+              <Button variant="outline" size="sm"
                 type="button"
-                onClick={() => supabase.auth.signOut()}
+                onClick={signOut}
                 className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 Sign out
-              </button>
+              </Button>
             </div>
           ) : (
             <Link
@@ -249,7 +264,13 @@ function CatalogPage() {
           )}
         </header>
 
-        {form && (
+        {signedIn && <AdminSetup status={adminSetup.data} />}
+        {signedIn && adminSetup.isError && <div className="mt-4 flex items-center gap-2 text-sm text-destructive" role="alert">
+          {adminSetup.error.message}
+          <Button variant="outline" size="sm" onClick={() => adminSetup.refetch()}>Retry</Button>
+        </div>}
+
+        {isAdmin && form && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -477,7 +498,7 @@ function CatalogPage() {
                       <Copy className="h-3.5 w-3.5" />
                     )}
                   </button>
-                  {signedIn && (
+                  {isAdmin && (
                     <>
                       <button
                         type="button"

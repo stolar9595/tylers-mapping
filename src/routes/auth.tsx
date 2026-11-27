@@ -4,20 +4,21 @@ import { ArrowLeft, Loader2, LogIn } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Manage the GIS Dataset Catalog" },
+      { title: "Sign in — GIS Map Viewer Accounts" },
       {
         name: "description",
         content:
-          "Sign in to add, edit and remove GIS datasets in the map viewer catalog. Email or Google sign-in.",
+           "Sign in to save and share maps, or complete first-account administrator setup for the GIS Map Viewer.",
       },
-      { property: "og:title", content: "Sign in — Manage the GIS Dataset Catalog" },
+      { property: "og:title", content: "Sign in — GIS Map Viewer Accounts" },
       {
         property: "og:description",
-        content: "Sign in to manage the public GIS dataset catalog used by the map viewer.",
+        content: "Save and share your GIS maps and claim first-account administrator access after confirming your email.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -36,8 +37,8 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/catalog" });
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) navigate({ to: "/catalog" });
     });
   }, [navigate]);
 
@@ -48,15 +49,14 @@ function AuthPage() {
     setMessage(null);
     try {
       if (mode === "signup") {
-        const { error: err } = await supabase.auth.signUp({
+        const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/catalog` },
+          options: { emailRedirectTo: window.location.origin },
         });
         if (err) throw err;
-        setMessage("Account created. If confirmation is required, check your inbox.");
-        const { data } = await supabase.auth.getSession();
         if (data.session) navigate({ to: "/catalog" });
+        else setMessage("Check your email to confirm your account, then sign in. First-account admin setup is on the dataset catalog page.");
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
@@ -97,7 +97,7 @@ function AuthPage() {
             {mode === "signin" ? "Sign in" : "Create an account"}
           </h1>
           <p className="mt-1 text-xs text-muted-foreground">
-            Signing in lets you manage the dataset catalog.
+            Save your maps and complete account setup.
           </p>
 
           <form onSubmit={submit} className="mt-4 space-y-2.5">
@@ -122,7 +122,7 @@ function AuthPage() {
             />
             {error && <p className="text-xs text-destructive">{error}</p>}
             {message && <p className="text-xs text-primary">{message}</p>}
-            <button
+            <Button
               type="submit"
               disabled={busy}
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
@@ -133,18 +133,18 @@ function AuthPage() {
                 <LogIn className="h-4 w-4" />
               )}
               {mode === "signin" ? "Sign in" : "Sign up"}
-            </button>
+            </Button>
           </form>
 
-          <button
+          <Button variant="outline"
             type="button"
             onClick={google}
             className="mt-2.5 w-full rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent"
           >
             Continue with Google
-          </button>
+          </Button>
 
-          <button
+          <Button variant="ghost"
             type="button"
             onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
             className="mt-3 w-full text-center text-xs text-muted-foreground hover:text-foreground"
@@ -152,7 +152,7 @@ function AuthPage() {
             {mode === "signin"
               ? "No account? Create one"
               : "Already have an account? Sign in"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

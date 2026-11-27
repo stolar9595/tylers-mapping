@@ -104,7 +104,7 @@ export function SessionControls({
 
   if (!signedIn) {
     return (
-      <div className={`${panelClass} px-3 py-2 text-xs`}>
+      <div className={`${panelClass} px-3 py-2 text-xs text-foreground`}>
         {currentName && <div className="mb-1 font-semibold">Viewing: {currentName}</div>}
         <Link to="/auth" className="font-semibold text-primary hover:underline">
           Sign in to save your maps →

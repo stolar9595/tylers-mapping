@@ -14,3 +14,5 @@
 - Saved maps live in `map_sessions` (state jsonb: basemap, overlays, drawings, view); owners manage via RLS, `is_public` enables read-only share links at `/?map=<id>`. Why: per-account sessions + sharing.
 - Map sessions are read/written from the browser Supabase client (RLS enforces ownership). Why: simple, no server state needed.
 - Measurement math lives in `src/lib/measure.ts` with tests in `src/test/` (run `bun test src/test`). Why: logic the user relies on.
+- First-account admin setup uses authenticated, no-argument database RPCs with a locked singleton and earliest confirmed-account validation; never accept a caller-supplied user ID. Why: prevent concurrent claims, privilege escalation, and reopening setup after admin removal.
+- Bootstrap security integration tests execute the production migration in isolated PGlite PostgreSQL with synthetic accounts. Why: test the actual permission boundary without consuming the owner's one-time claim.
