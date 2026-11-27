@@ -14,6 +14,24 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_setup: {
+        Row: {
+          claimed_at: string | null
+          claimed_by: string | null
+          singleton: boolean
+        }
+        Insert: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          singleton?: boolean
+        }
+        Update: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          singleton?: boolean
+        }
+        Relationships: []
+      }
       catalog_datasets: {
         Row: {
           category: string
@@ -109,6 +127,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_first_account_admin: { Args: never; Returns: string }
+      get_admin_setup_status: { Args: never; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
