@@ -1,0 +1,65 @@
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import type { OverlayLayer } from "@/lib/map-layers";
+import type { Drawing } from "@/lib/measure";
+
+export interface MapState {
+  basemapId: string;
+  overlays: OverlayLayer[];
+  drawings: Drawing[];
+  view: { lat: number; lng: number; zoom: number } | null;
+}
+
+export interface MapSessionSummary {
+  id: string;
+  name: string;
+  isPublic: boolean;
+  updatedAt: string;
+}
+
+export async function listMySessions(): Promise<MapSessionSummary[]> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return [];
+  const { data, error } = await supabase
+    .from("map_sessions")
+    .select("id,name,is_public,updated_at")
+    .eq("user_id", u.user.id)
+    .order("updated_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({ id: r.id, name: r.name, isPublic: r.is_public, updatedAt: r.updated_at }));
+}
+
+export async function loadSession(id: string): Promise<{ name: string; state: MapState; isMine: boolean } | null> {
+  const { data, error } = await supabase.from("map_sessions").select("name,state,user_id").eq("id", id).maybeSingle();
+  if (error || !data) return null;
+  const { data: u } = await supabase.auth.getUser();
+  return { name: data.name, state: data.state as unknown as MapState, isMine: u.user?.id === data.user_id };
+}
+
+export async function saveSession(id: string | null, name: string, state: MapState): Promise<string> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("Sign in to save maps.");
+  const payload = { name, state: state as unknown as Json };
+  if (id) {
+    const { error } = await supabase.from("map_sessions").update(payload).eq("id", id);
+    if (error) throw new Error(error.message);
+    return id;
+  }
+  const { data, error } = await supabase
+    .from("map_sessions")
+    .insert({ ...payload, user_id: u.user.id })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id;
+}
+
+export async function setSessionPublic(id: string, isPublic: boolean) {
+  const { error } = await supabase.from("map_sessions").update({ is_public: isPublic }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteSession(id: string) {
+  const { error } = await supabase.from("map_sessions").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+}

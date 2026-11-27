@@ -1,0 +1,26 @@
+import { expect, test } from "bun:test";
+import { formatArea, formatDistance, haversine, pathLength, polygonArea } from "../lib/measure";
+
+test("one degree of longitude at the equator is ~111.2 km", () => {
+  expect(haversine([0, 0], [0, 1]) / 1000).toBeCloseTo(111.2, 0);
+});
+
+test("path length sums segments", () => {
+  expect(pathLength([[0, 0], [0, 1], [0, 2]])).toBeCloseTo(2 * haversine([0, 0], [0, 1]), 3);
+});
+
+test("1°x1° square at the equator is ~12,364 km²", () => {
+  const a = polygonArea([[0, 0], [0, 1], [1, 1], [1, 0]]) / 1e6;
+  expect(a).toBeGreaterThan(12300);
+  expect(a).toBeLessThan(12400);
+});
+
+test("area needs at least three points", () => {
+  expect(polygonArea([[0, 0], [1, 1]])).toBe(0);
+});
+
+test("formatting switches units", () => {
+  expect(formatDistance(850)).toBe("850 m");
+  expect(formatDistance(1500)).toBe("1.50 km");
+  expect(formatArea(20000)).toBe("2.00 ha");
+});

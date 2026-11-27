@@ -8,3 +8,9 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Dataset catalog is publicly readable (anon SELECT); writes are admin-only via has_role. Why: user chose a public viewer.
+- Saved maps live in `map_sessions` (state jsonb: basemap, overlays, drawings, view); owners manage via RLS, `is_public` enables read-only share links at `/?map=<id>`. Why: per-account sessions + sharing.
+- Map sessions are read/written from the browser Supabase client (RLS enforces ownership). Why: simple, no server state needed.
+- Measurement math lives in `src/lib/measure.ts` with tests in `src/test/` (run `bun test src/test`). Why: logic the user relies on.

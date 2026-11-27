@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,7 +9,10 @@ import Papa from "papaparse";
 import type * as GeoJSON from "geojson";
 
 import { BasemapSwitcher, LayerPanel, SearchBox } from "@/components/MapPanels";
-import type { FlyToTarget } from "@/components/LeafletMap";
+import type { DrawMode, FlyToTarget, MapView } from "@/components/LeafletMap";
+import { DrawToolbar, SessionControls } from "@/components/MapTools";
+import { loadSession, saveSession, setSessionPublic, type MapState } from "@/lib/map-sessions";
+import type { Drawing } from "@/lib/measure";
 import {
   OSM_TILE_OVERLAYS,
   STARTER_LAYERS,
@@ -85,6 +88,73 @@ function MapViewerPage() {
   const [flyTo, setFlyTo] = useState<FlyToTarget | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [drawMode, setDrawMode] = useState<DrawMode>(null);
+  const [drawings, setDrawings] = useState<Drawing[]>([]);
+  const viewRef = useRef<MapView | null>(null);
+  const [jumpView, setJumpView] = useState<MapView | null>(null);
+  const [session, setSession] = useState<{
+    id: string | null;
+    name: string | null;
+    isMine: boolean;
+    isPublic: boolean;
+  }>({ id: null, name: null, isMine: true, isPublic: false });
+
+  function setMapParam(id: string | null) {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("map", id);
+    else url.searchParams.delete("map");
+    window.history.replaceState(null, "", url);
+  }
+
+  async function openMap(id: string) {
+    const loaded = await loadSession(id);
+    if (!loaded) {
+      setUploadError("That map couldn't be found, or it isn't shared.");
+      return;
+    }
+    const st = loaded.state;
+    setBasemapId(st.basemapId ?? "esri-imagery");
+    setOverlays(st.overlays ?? STARTER_LAYERS);
+    setDrawings(st.drawings ?? []);
+    if (st.view) setJumpView({ ...st.view });
+    setSession({ id, name: loaded.name, isMine: loaded.isMine, isPublic: false });
+    setMapParam(id);
+  }
+
+  async function saveMap(asNew: boolean) {
+    const state: MapState = { basemapId, overlays, drawings, view: viewRef.current };
+    let name = session.name ?? "";
+    if (asNew || !session.id) {
+      const entered = window.prompt("Name this map", name || "My map")?.trim();
+      if (!entered) throw new Error("Save cancelled");
+      name = entered;
+    }
+    const id = await saveSession(asNew ? null : session.id, name, state);
+    setSession((s) => ({ id, name, isMine: true, isPublic: asNew ? false : s.isPublic }));
+    setMapParam(id);
+  }
+
+  async function shareMap() {
+    if (!session.id) return;
+    await setSessionPublic(session.id, true);
+    setSession((s) => ({ ...s, isPublic: true }));
+    const url = `${window.location.origin}/?map=${session.id}`;
+    await navigator.clipboard?.writeText(url).catch(() => undefined);
+  }
+
+  function newMap() {
+    setOverlays(STARTER_LAYERS);
+    setDrawings([]);
+    setSession({ id: null, name: null, isMine: true, isPublic: false });
+    setMapParam(null);
+  }
+
+  // Open a saved/shared map from ?map=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("map");
+    if (id) void openMap(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Restore persisted uploads after hydration (storage read must not run during SSR).
   useEffect(() => {
@@ -267,7 +337,17 @@ function MapViewerPage() {
               </div>
             }
           >
-            <LeafletMap basemapId={basemapId} overlays={overlays} flyTo={flyTo} />
+            <LeafletMap
+              basemapId={basemapId}
+              overlays={overlays}
+              flyTo={flyTo}
+              drawMode={drawMode}
+              drawings={drawings}
+              onDrawingAdd={(d) => setDrawings((prev) => [...prev, d])}
+              onDrawEnd={() => setDrawMode(null)}
+              onViewChange={(v) => (viewRef.current = v)}
+              view={jumpView}
+            />
           </Suspense>
         </ClientOnly>
       </div>
@@ -289,6 +369,22 @@ function MapViewerPage() {
         </div>
 
         <SearchBox onPick={(r) => setFlyTo({ ...r, zoom: 12 })} />
+        <SessionControls
+          currentId={session.id}
+          currentName={session.name}
+          isMine={session.isMine}
+          isPublic={session.isPublic}
+          onSave={saveMap}
+          onShare={shareMap}
+          onOpen={(id) => void openMap(id)}
+          onNew={newMap}
+        />
+        <DrawToolbar
+          mode={drawMode}
+          onMode={setDrawMode}
+          drawingCount={drawings.length}
+          onClear={() => setDrawings([])}
+        />
       </header>
 
       {/* Layer panel */}

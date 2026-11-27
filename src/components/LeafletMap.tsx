@@ -4,6 +4,22 @@ import * as esri from "esri-leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { BASEMAPS, type OverlayLayer } from "@/lib/map-layers";
+import {
+  drawingSummary,
+  formatArea,
+  formatDistance,
+  pathLength,
+  polygonArea,
+  type Drawing,
+  type LatLng,
+} from "@/lib/measure";
+
+export type DrawMode = "line" | "area" | "note" | null;
+export interface MapView {
+  lat: number;
+  lng: number;
+  zoom: number;
+}
 
 export interface FlyToTarget {
   lat: number;
@@ -16,6 +32,13 @@ interface Props {
   basemapId: string;
   overlays: OverlayLayer[];
   flyTo: FlyToTarget | null;
+  drawMode?: DrawMode;
+  drawings?: Drawing[];
+  onDrawingAdd?: (d: Drawing) => void;
+  onDrawEnd?: () => void;
+  onViewChange?: (v: MapView) => void;
+  /** Jump (no animation, no marker) when this changes. */
+  view?: MapView | null;
 }
 
 function escapeHtml(s: unknown): string {
@@ -155,7 +178,22 @@ function overlaySignature(o: OverlayLayer): string {
   ].join("|");
 }
 
-export default function LeafletMap({ basemapId, overlays, flyTo }: Props) {
+export default function LeafletMap({
+  basemapId,
+  overlays,
+  flyTo,
+  drawMode = null,
+  drawings = [],
+  onDrawingAdd,
+  onDrawEnd,
+  onViewChange,
+  view,
+}: Props) {
+  const drawingsGroupRef = useRef<L.LayerGroup | null>(null);
+  const draftLayerRef = useRef<L.Layer | null>(null);
+  const [draft, setDraft] = useState<LatLng[]>([]);
+  const cbRef = useRef({ onDrawingAdd, onDrawEnd, onViewChange, drawMode });
+  cbRef.current = { onDrawingAdd, onDrawEnd, onViewChange, drawMode };
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const basemapRef = useRef<L.TileLayer | null>(null);
@@ -185,6 +223,23 @@ export default function LeafletMap({ basemapId, overlays, flyTo }: Props) {
       const c = map.getCenter();
       setCoords({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
     });
+    map.on("moveend", () => {
+      const c = map.getCenter();
+      cbRef.current.onViewChange?.({ lat: c.lat, lng: c.lng, zoom: map.getZoom() });
+    });
+    map.on("click", (e: L.LeafletMouseEvent) => {
+      const mode = cbRef.current.drawMode;
+      if (!mode) return;
+      const pt: LatLng = [e.latlng.lat, e.latlng.lng];
+      if (mode === "note") {
+        const label = window.prompt("Annotation text")?.trim();
+        if (label) cbRef.current.onDrawingAdd?.({ id: `drw-${Date.now()}`, kind: "note", points: [pt], label });
+        cbRef.current.onDrawEnd?.();
+        return;
+      }
+      setDraft((prev) => [...prev, pt]);
+    });
+    drawingsGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     return () => {
       map.remove();
@@ -232,6 +287,64 @@ export default function LeafletMap({ basemapId, overlays, flyTo }: Props) {
     }
   }, [overlays]);
 
+  // Drawing mode: crosshair cursor, no double-click zoom, reset draft
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    setDraft([]);
+    map.getContainer().style.cursor = drawMode ? "crosshair" : "";
+    if (drawMode) map.doubleClickZoom.disable();
+    else map.doubleClickZoom.enable();
+  }, [drawMode]);
+
+  // Draft preview
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (draftLayerRef.current) map.removeLayer(draftLayerRef.current);
+    draftLayerRef.current = null;
+    if (draft.length === 0) return;
+    const style = { color: "#facc15", weight: 2.5, dashArray: "6 4", fillOpacity: 0.15 };
+    const layer =
+      drawMode === "area" && draft.length >= 3 ? L.polygon(draft, style) : L.polyline(draft, style);
+    draftLayerRef.current = layer.addTo(map);
+  }, [draft, drawMode]);
+
+  // Saved drawings
+  useEffect(() => {
+    const group = drawingsGroupRef.current;
+    if (!group) return;
+    group.clearLayers();
+    for (const d of drawings) {
+      const style = { color: "#facc15", weight: 2.5, fillOpacity: 0.2 };
+      const layer =
+        d.kind === "note"
+          ? L.circleMarker(d.points[0]!, { radius: 6, color: "#facc15", fillColor: "#facc15", fillOpacity: 0.9 })
+          : d.kind === "area"
+            ? L.polygon(d.points, style)
+            : L.polyline(d.points, style);
+      layer.bindTooltip(escapeHtml(drawingSummary(d)), { permanent: true, direction: "top", className: "font-semibold" });
+      group.addLayer(layer);
+    }
+  }, [drawings]);
+
+  // Jump to a saved view
+  useEffect(() => {
+    if (view && mapRef.current) mapRef.current.setView([view.lat, view.lng], view.zoom);
+  }, [view]);
+
+  function finishDraft() {
+    const min = drawMode === "area" ? 3 : 2;
+    if (drawMode && drawMode !== "note" && draft.length >= min) {
+      onDrawingAdd?.({ id: `drw-${Date.now()}`, kind: drawMode, points: draft });
+    }
+    setDraft([]);
+    onDrawEnd?.();
+  }
+
+  const liveMeasure =
+    drawMode === "area" ? formatArea(polygonArea(draft)) : formatDistance(pathLength(draft));
+
   // Fly-to + marker
   useEffect(() => {
     const map = mapRef.current;
@@ -247,6 +360,36 @@ export default function LeafletMap({ basemapId, overlays, flyTo }: Props) {
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
+      {drawMode && (
+        <div className="absolute bottom-24 left-1/2 z-[1200] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
+          <span className="text-muted-foreground">
+            {drawMode === "note"
+              ? "Tap the map to place a note"
+              : draft.length === 0
+                ? `Tap the map to start ${drawMode === "area" ? "an area" : "a line"}`
+                : liveMeasure}
+          </span>
+          {drawMode !== "note" && (
+            <button
+              type="button"
+              onClick={finishDraft}
+              className="rounded-md bg-primary px-2 py-1 font-semibold text-primary-foreground"
+            >
+              Finish
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setDraft([]);
+              onDrawEnd?.();
+            }}
+            className="rounded-md border border-border px-2 py-1"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded-md border border-border bg-card/90 px-2.5 py-1 font-mono text-[11px] text-muted-foreground backdrop-blur">
         {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)} · z{coords.zoom}
       </div>
