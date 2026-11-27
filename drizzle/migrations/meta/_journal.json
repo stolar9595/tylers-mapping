@@ -1,27 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1795660323121,
-      "tag": "0000_catalog_admin_only_writes",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1795660464935,
-      "tag": "0001_catalog_signed_in_reads",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1795660576309,
-      "tag": "0002_catalog_admin_reads",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
