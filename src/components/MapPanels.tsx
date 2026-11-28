@@ -19,6 +19,7 @@ import {
   type OverlayLayer,
 } from "@/lib/map-layers";
 import { Button } from "@/components/ui/button";
+import { DATASET_FILE_ACCEPT } from "@/lib/dataset-file";
 
 export interface SearchResult {
   display_name: string;
@@ -264,12 +265,13 @@ export function LayerPanel({
                 ) : (
                   <Upload className="h-3.5 w-3.5" />
                 )}
-                Upload GeoJSON / CSV
+                Upload dataset
               </Button>
               <input
                 ref={fileRef}
                 type="file"
-                accept=".geojson,.json,.csv"
+                accept={DATASET_FILE_ACCEPT}
+                aria-label="Upload GeoJSON, CSV, KML or shapefile ZIP"
                 className="hidden"
                 onChange={(e) => {
                   const f = e.target.files?.[0];

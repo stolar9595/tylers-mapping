@@ -7,7 +7,7 @@ import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
 import { catalogToOverlay, listCatalogDatasets } from "@/lib/catalog.functions";
 
-import Papa from "papaparse";
+import { datasetFileName, readDatasetFile } from "@/lib/dataset-file";
 import type * as GeoJSON from "geojson";
 
 import { BasemapSwitcher, LayerPanel, SearchBox } from "@/components/MapPanels";
@@ -39,13 +39,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Interactive map viewer with ArcGIS FeatureServer/MapServer and WMS layers, place search, and GeoJSON/CSV uploads. No API key required.",
+          "Interactive map viewer with ArcGIS and WMS layers, place search, and GeoJSON, CSV, KML and zipped shapefile imports. No API key required.",
       },
       { property: "og:title", content: "GIS Map Viewer — Explore ArcGIS & Open Data Layers" },
       {
         property: "og:description",
         content:
-          "Layer public GIS data from ArcGIS and WMS services, search places, and upload your own GeoJSON/CSV datasets.",
+          "Layer public GIS data from ArcGIS and WMS services, search places, and import GeoJSON, CSV, KML and zipped shapefile datasets.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -53,38 +53,6 @@ export const Route = createFileRoute("/")({
   }),
   component: MapViewerPage,
 });
-
-function guessLatLngColumns(fields: string[]): { lat: string; lng: string } | null {
-  const lower = fields.map((f) => f.toLowerCase().trim());
-  const latIdx = lower.findIndex((f) => ["lat", "latitude", "y"].includes(f));
-  const lngIdx = lower.findIndex((f) =>
-    ["lng", "lon", "long", "longitude", "x"].includes(f),
-  );
-  if (latIdx === -1 || lngIdx === -1) return null;
-  return { lat: fields[latIdx]!, lng: fields[lngIdx]! };
-}
-
-function csvToGeoJSON(text: string): GeoJSON.FeatureCollection | null {
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: true,
-  });
-  const fields = parsed.meta.fields ?? [];
-  const cols = guessLatLngColumns(fields);
-  if (!cols) return null;
-  const features: GeoJSON.Feature[] = [];
-  for (const row of parsed.data) {
-    const lat = Number(row[cols.lat]);
-    const lng = Number(row[cols.lng]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-    features.push({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [lng, lat] },
-      properties: row,
-    });
-  }
-  return { type: "FeatureCollection", features };
-}
 
 function MapViewerPage() {
   const [basemapId, setBasemapId] = useState("esri-imagery");
@@ -298,16 +266,7 @@ function MapViewerPage() {
     setUploading(true);
     setUploadError(null);
     try {
-      const text = await file.text();
-      let geojson: GeoJSON.GeoJSON | null = null;
-      if (file.name.toLowerCase().endsWith(".csv")) {
-        geojson = csvToGeoJSON(text);
-        if (!geojson)
-          throw new Error("CSV needs latitude/longitude columns (e.g. lat, lng).");
-      } else {
-        const parsed = JSON.parse(text) as GeoJSON.GeoJSON;
-        geojson = parsed;
-      }
+      const geojson = await readDatasetFile(file);
       const featureCount =
         geojson && geojson.type === "FeatureCollection" ? geojson.features.length : 1;
       if (featureCount === 0) throw new Error("No valid features found in that file.");
@@ -315,7 +274,7 @@ function MapViewerPage() {
       const color = UPLOAD_COLORS[overlays.length % UPLOAD_COLORS.length]!;
       const layer: OverlayLayer = {
         id,
-        name: file.name.replace(/\.(geojson|json|csv)$/i, ""),
+        name: datasetFileName(file.name),
         type: "geojson",
         geojson,
         visible: true,
@@ -330,7 +289,8 @@ function MapViewerPage() {
       // Zoom to the uploaded data
       const pts: [number, number][] = [];
       const collect = (g: GeoJSON.Geometry) => {
-        if (g.type === "Point") pts.push(g.coordinates as [number, number]);
+        if (g.type === "GeometryCollection") g.geometries.forEach(collect);
+        else if (g.type === "Point") pts.push(g.coordinates as [number, number]);
         else if (g.type === "MultiPoint" || g.type === "LineString")
           pts.push(...(g.coordinates as [number, number][]));
         else if (g.type === "MultiLineString" || g.type === "Polygon")

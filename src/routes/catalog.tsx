@@ -21,7 +21,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { AdminSetup, useAdminSetup } from "@/components/AdminSetup";
 import { Button } from "@/components/ui/button";
-import { parseDatasetFile } from "@/lib/dataset-file";
+import { DATASET_FILE_ACCEPT, datasetFileName, readDatasetFile } from "@/lib/dataset-file";
 import { removeCatalogFile, uploadCatalogFile } from "@/lib/catalog-files";
 import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
 import {
@@ -256,14 +256,12 @@ function CatalogPage() {
     setReadingFile(true);
     setFormError(null);
     try {
-      if (file.size > 10 * 1024 * 1024) throw new Error("Choose a dataset smaller than 10 MB.");
-      const json = JSON.stringify(parseDatasetFile(file.name, await file.text()));
-      if (new Blob([json]).size > 10 * 1024 * 1024) throw new Error("That dataset is too large after conversion (10 MB maximum).");
+      const json = JSON.stringify(await readDatasetFile(file));
       setForm((current) => current ? {
         ...current,
         source: "device",
         file: { name: file.name, json },
-        name: current.name || file.name.replace(/\.(geojson|json|csv)$/i, ""),
+        name: current.name || datasetFileName(file.name),
         type: "geojson",
         wmsLayers: "",
       } : null);
@@ -386,9 +384,9 @@ function CatalogPage() {
             {form.source === "device" ? <>
               <Button type="button" variant="outline" disabled={readingFile || saveMutation.isPending} onClick={() => fileInput.current?.click()} aria-label="Choose dataset from device" className="h-auto min-h-10 w-full min-w-0 justify-start whitespace-normal px-2.5 py-2 text-left sm:col-span-2">
                 {readingFile ? <Loader2 className="animate-spin" /> : <FolderOpen />}
-                <span className="min-w-0 break-all text-muted-foreground">{readingFile ? "Reading dataset…" : form.file?.name ?? "Choose GeoJSON / CSV from device…"}</span>
+                <span className="min-w-0 break-all text-muted-foreground">{readingFile ? "Reading dataset…" : form.file?.name ?? "Choose GeoJSON / CSV / KML / Shapefile ZIP…"}</span>
               </Button>
-              <input ref={fileInput} type="file" accept=".geojson,.json,.csv" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void chooseDeviceFile(file); }} />
+              <input ref={fileInput} type="file" accept={DATASET_FILE_ACCEPT} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void chooseDeviceFile(file); }} />
               {form.file && <label className="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2">
                 <input key={form.file.json} type="checkbox" required className="mt-0.5 accent-primary" />
                 Make this dataset publicly available in the catalog.

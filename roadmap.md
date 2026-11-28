@@ -1,4 +1,5 @@
 # Request roadmap
+- [x] Import KML and zipped shapefiles through both device pickers; verify conversion, catalog publication, and map display.
 - [x] Let the catalog dataset bar select device files, publish validated data, and verify it loads on the map.
 - [x] Move portrait map tools into an expandable sidebar while preserving desktop and on-map navigation.
 - [x] Fix portrait catalog overflow and verify both screen layouts.
