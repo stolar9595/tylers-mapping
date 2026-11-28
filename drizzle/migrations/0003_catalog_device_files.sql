@@ -1,0 +1,4 @@
+CREATE POLICY "catalog_file_admin_insert" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'catalog-data' AND public.has_role(auth.uid(), 'admin'));
+CREATE POLICY "catalog_file_admin_delete" ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'catalog-data' AND public.has_role(auth.uid(), 'admin'));
+CREATE POLICY "catalog_file_admin_read" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'catalog-data' AND public.has_role(auth.uid(), 'admin'));
+CREATE POLICY "catalog_file_published_read" ON storage.objects FOR SELECT TO anon, authenticated USING (bucket_id = 'catalog-data' AND EXISTS (SELECT 1 FROM public.catalog_datasets d WHERE d.type = 'geojson' AND right(d.url, length('/storage/v1/object/authenticated/catalog-data/' || storage.objects.name)) = '/storage/v1/object/authenticated/catalog-data/' || storage.objects.name));

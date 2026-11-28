@@ -21,3 +21,4 @@
 - Sign-in validates local return paths once and preserves them through password, email confirmation and existing social providers. Why: consent requests must survive every offered login method without open redirects.
 - Map controls use a shared responsive wrapper: a left drawer below 768px or on portrait screens below 1024px, existing floating panels otherwise; navigation stays on the map. Why: keep portrait maps unobstructed without changing desktop workflows.
 - Current location is requested only on a user click in the browser; its marker is transient. Why: avoid unsolicited permission prompts and storing device location as map data.
+- Catalog device files are normalized to GeoJSON, uploaded only on confirmed form submission to a private bucket, and readable by visitors only while referenced in the public catalog; storage writes stay admin-only. Why: preserve public map compatibility without exposing unlisted files or device folders.

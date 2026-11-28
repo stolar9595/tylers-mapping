@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,6 +9,7 @@ import {
   Check,
   Copy,
   Database,
+  FolderOpen,
   Loader2,
   Pencil,
   Plus,
@@ -20,6 +21,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { AdminSetup, useAdminSetup } from "@/components/AdminSetup";
 import { Button } from "@/components/ui/button";
+import { parseDatasetFile } from "@/lib/dataset-file";
+import { removeCatalogFile, uploadCatalogFile } from "@/lib/catalog-files";
 import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
 import {
   createCatalogDataset,
@@ -64,6 +67,8 @@ const TYPE_LABEL: Record<string, string> = {
 const TYPES: OverlayType[] = ["esri-feature", "esri-dynamic", "wms", "geojson", "tile"];
 
 interface FormState {
+  source: "device" | "url";
+  file: { name: string; json: string } | null;
   id?: string;
   name: string;
   url: string;
@@ -76,6 +81,8 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
+  source: "device",
+  file: null,
   name: "",
   url: "",
   category: "Other",
@@ -96,6 +103,8 @@ function CatalogPage() {
   const [signedIn, setSignedIn] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [readingFile, setReadingFile] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const adminSetup = useAdminSetup(signedIn);
   const isAdmin = signedIn && adminSetup.data === "admin";
 
@@ -166,19 +175,26 @@ function CatalogPage() {
 
   const saveMutation = useMutation({
     mutationFn: async (f: FormState) => {
+      if (f.source === "device" && !f.file) throw new Error("Choose a dataset from your device.");
+      const uploadedUrl = f.source === "device" && f.file ? await uploadCatalogFile(f.file.json) : null;
       const payload = {
         name: f.name,
-        url: f.url,
+        url: uploadedUrl ?? f.url,
         category: f.category || "Other",
         provider: f.provider || "Custom",
         description: f.description,
-        type: f.type,
+        type: uploadedUrl ? "geojson" as const : f.type,
         wmsLayers: f.wmsLayers ? f.wmsLayers : null,
         color: f.color,
       };
-      return f.id
-        ? await update({ data: { ...payload, id: f.id } })
-        : await create({ data: payload });
+      try {
+        return f.id
+          ? await update({ data: { ...payload, id: f.id } })
+          : await create({ data: payload });
+      } catch (error) {
+        if (uploadedUrl) await removeCatalogFile(uploadedUrl);
+        throw error;
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["catalog-datasets"] });
@@ -222,6 +238,8 @@ function CatalogPage() {
   function editDataset(d: CatalogDataset) {
     setFormError(null);
     setForm({
+      source: "url",
+      file: null,
       id: d.id,
       name: d.name,
       url: d.url,
@@ -232,6 +250,28 @@ function CatalogPage() {
       wmsLayers: d.wmsLayers ?? "",
       color: d.color,
     });
+  }
+
+  async function chooseDeviceFile(file: File) {
+    setReadingFile(true);
+    setFormError(null);
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error("Choose a dataset smaller than 10 MB.");
+      const json = JSON.stringify(parseDatasetFile(file.name, await file.text()));
+      if (new Blob([json]).size > 10 * 1024 * 1024) throw new Error("That dataset is too large after conversion (10 MB maximum).");
+      setForm((current) => current ? {
+        ...current,
+        source: "device",
+        file: { name: file.name, json },
+        name: current.name || file.name.replace(/\.(geojson|json|csv)$/i, ""),
+        type: "geojson",
+        wmsLayers: "",
+      } : null);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not read that dataset.");
+    } finally {
+      setReadingFile(false);
+    }
   }
 
   return (
@@ -335,15 +375,33 @@ function CatalogPage() {
                 <option key={c} value={c} />
               ))}
             </datalist>
-            <input
-              required
-              value={form.url}
-              onChange={(e) => setForm({ ...form, url: e.target.value })}
-              placeholder="https://…/FeatureServer/0"
-              aria-label="Service URL"
-              className="sm:col-span-2 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:border-ring"
-            />
-            <select
+            <div className="flex gap-1 rounded-md border border-input p-1 sm:col-span-2" role="group" aria-label="Dataset source">
+              <Button type="button" size="sm" variant={form.source === "device" ? "secondary" : "ghost"} aria-pressed={form.source === "device"} disabled={readingFile || saveMutation.isPending} onClick={() => setForm({ ...form, source: "device" })} className="min-w-0 flex-1">
+                <FolderOpen /> Device file
+              </Button>
+              <Button type="button" size="sm" variant={form.source === "url" ? "secondary" : "ghost"} aria-pressed={form.source === "url"} disabled={readingFile || saveMutation.isPending} onClick={() => setForm({ ...form, source: "url" })} className="min-w-0 flex-1">
+                Service URL
+              </Button>
+            </div>
+            {form.source === "device" ? <>
+              <Button type="button" variant="outline" disabled={readingFile || saveMutation.isPending} onClick={() => fileInput.current?.click()} aria-label="Choose dataset from device" className="h-auto min-h-10 w-full min-w-0 justify-start whitespace-normal px-2.5 py-2 text-left sm:col-span-2">
+                {readingFile ? <Loader2 className="animate-spin" /> : <FolderOpen />}
+                <span className="min-w-0 break-all text-muted-foreground">{readingFile ? "Reading dataset…" : form.file?.name ?? "Choose GeoJSON / CSV from device…"}</span>
+              </Button>
+              <input ref={fileInput} type="file" accept=".geojson,.json,.csv" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void chooseDeviceFile(file); }} />
+              {form.file && <label className="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2">
+                <input key={form.file.json} type="checkbox" required className="mt-0.5 accent-primary" />
+                Make this dataset publicly available in the catalog.
+              </label>}
+            </> : <input
+                required
+                value={form.url}
+                onChange={(e) => setForm({ ...form, url: e.target.value })}
+                placeholder="https://…/FeatureServer/0"
+                aria-label="Service URL"
+                className="sm:col-span-2 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:border-ring"
+              />}
+            {form.source === "url" && <select
               value={form.type}
               onChange={(e) => setForm({ ...form, type: e.target.value as OverlayType })}
               aria-label="Layer type"
@@ -354,7 +412,7 @@ function CatalogPage() {
                   {TYPE_LABEL[t]}
                 </option>
               ))}
-            </select>
+            </select>}
             <input
               value={form.provider}
               onChange={(e) => setForm({ ...form, provider: e.target.value })}
@@ -362,7 +420,7 @@ function CatalogPage() {
               aria-label="Provider"
               className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:border-ring"
             />
-            {form.type === "wms" && (
+            {form.source === "url" && form.type === "wms" && (
               <input
                 value={form.wmsLayers}
                 onChange={(e) => setForm({ ...form, wmsLayers: e.target.value })}
@@ -396,7 +454,7 @@ function CatalogPage() {
             <div className="sm:col-span-2">
               <Button variant="ghost" size="sm"
                 type="submit"
-                disabled={saveMutation.isPending}
+                disabled={saveMutation.isPending || readingFile || (form.source === "device" && !form.file)}
                 className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
                 {saveMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

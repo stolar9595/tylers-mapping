@@ -7,6 +7,7 @@ import * as esri from "esri-leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { BASEMAPS, type OverlayLayer } from "@/lib/map-layers";
+import { fetchMapGeoJSON } from "@/lib/catalog-files";
 import {
   drawingSummary,
   formatArea,
@@ -141,11 +142,7 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
       });
       // URL-based GeoJSON (live feeds, hosted files): fetch, then populate.
       if (!def.geojson && def.url) {
-        fetch(def.url)
-          .then((r) => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            return r.json();
-          })
+        fetchMapGeoJSON(def.url)
           .then((data: GeoJSON.GeoJSON) => {
             // Add feature-by-feature so one malformed geometry can't break the layer.
             if (data.type === "FeatureCollection") {
