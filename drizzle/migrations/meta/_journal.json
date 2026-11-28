@@ -15,6 +15,13 @@
       "when": 1795787799425,
       "tag": "0001_secure_first_account_admin_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795826158657,
+      "tag": "0002_lock_down_has_role",
+      "breakpoints": true
     }
   ]
 }
