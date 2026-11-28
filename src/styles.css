@@ -181,7 +181,22 @@
   min-width: 0;
   width: 100%;
 }
+.map-location-button {
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+}
+.map-location-marker {
+  background: var(--ring);
+  border: 3px solid var(--background);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ring);
+}
 @media (max-width: 767px), (max-width: 1023px) and (orientation: portrait) {
+  .map-location-button {
+    width: 44px;
+    height: 44px;
+  }
   .leaflet-control-zoom a {
     width: 40px;
     height: 40px;

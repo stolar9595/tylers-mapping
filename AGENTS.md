@@ -20,3 +20,4 @@
 - Browser-local tools use useWebMCP in their owning screens, shared UI actions, and static fail-open telemetry; omit consequential actions. Why: keep screen permissions and tool lifetimes aligned with the normal UI.
 - Sign-in validates local return paths once and preserves them through password, email confirmation and existing social providers. Why: consent requests must survive every offered login method without open redirects.
 - Map controls use a shared responsive wrapper: a left drawer below 768px or on portrait screens below 1024px, existing floating panels otherwise; navigation stays on the map. Why: keep portrait maps unobstructed without changing desktop workflows.
+- Current location is requested only on a user click in the browser; its marker is transient. Why: avoid unsolicited permission prompts and storing device location as map data.

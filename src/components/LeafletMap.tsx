@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { LocateFixed, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import L from "leaflet";
 import * as esri from "esri-leaflet";
 import "leaflet/dist/leaflet.css";
@@ -199,6 +202,10 @@ export default function LeafletMap({
   const basemapRef = useRef<L.TileLayer | null>(null);
   const overlayRefs = useRef<Map<string, { sig: string; layer: L.Layer }>>(new Map());
   const markerRef = useRef<L.Marker | null>(null);
+  const locationMarkerRef = useRef<L.Marker | null>(null);
+  const [locationControl, setLocationControl] = useState<HTMLElement | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
   const [coords, setCoords] = useState<{ lat: number; lng: number; zoom: number }>({
     lat: 20,
     lng: 0,
@@ -216,6 +223,15 @@ export default function LeafletMap({
     });
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
+    const location = new L.Control({ position: "bottomright" });
+    location.onAdd = () => {
+      const host = L.DomUtil.create("div", "leaflet-control-location");
+      L.DomEvent.disableClickPropagation(host);
+      L.DomEvent.disableScrollPropagation(host);
+      setLocationControl(host);
+      return host;
+    };
+    location.addTo(map);
     map.on("mousemove", (e: L.LeafletMouseEvent) => {
       setCoords({ lat: e.latlng.lat, lng: e.latlng.lng, zoom: map.getZoom() });
     });
@@ -246,6 +262,39 @@ export default function LeafletMap({
       mapRef.current = null;
     };
   }, []);
+
+  function locateUser() {
+    const map = mapRef.current;
+    if (!map || locating) return;
+    setLocationError(null);
+    if (!navigator.geolocation) {
+      setLocationError("Location isn't available in this browser.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords: position }) => {
+        if (mapRef.current !== map) return;
+        setLocating(false);
+        const point: L.LatLngTuple = [position.latitude, position.longitude];
+        if (locationMarkerRef.current) map.removeLayer(locationMarkerRef.current);
+        locationMarkerRef.current = L.marker(point, {
+          icon: L.divIcon({ className: "map-location-marker", iconSize: [18, 18], iconAnchor: [9, 9] }),
+        }).addTo(map).bindTooltip("Your current location");
+        map.setView(point, 16);
+      },
+      (error) => {
+        if (mapRef.current !== map) return;
+        setLocating(false);
+        setLocationError(error.code === 1
+          ? "Location access was denied. Allow location for this site in your browser, then try again."
+          : error.code === 3
+            ? "Finding your location took too long. Please try again."
+            : "Your location couldn't be found. Check your device's location settings and try again.");
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  }
 
   // Basemap sync
   useEffect(() => {
@@ -360,6 +409,27 @@ export default function LeafletMap({
   return (
     <div className="relative h-full w-full">
       <div ref={containerRef} className="h-full w-full" />
+      {locationControl && createPortal(
+        <Button
+          variant="outline"
+          size="icon"
+          className="map-location-button text-foreground"
+          aria-label="Go to my current location"
+          title={locating ? "Finding your location…" : "Go to my current location"}
+          aria-busy={locating}
+          disabled={locating}
+          onClick={locateUser}
+        >
+          {locating ? <LoaderCircle className="motion-safe:animate-spin" /> : <LocateFixed />}
+        </Button>,
+        locationControl,
+      )}
+      <span role="status" className="sr-only">{locating ? "Finding your location…" : ""}</span>
+      {locationError && (
+        <div role="alert" className="absolute bottom-32 right-14 z-[1000] max-w-[min(20rem,calc(100%-4rem))] rounded-md border border-border bg-card px-3 py-2 text-sm text-card-foreground shadow-sm">
+          {locationError}
+        </div>
+      )}
       {drawMode && (
         <div className="absolute bottom-24 left-1/2 z-[1200] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
           <span className="text-muted-foreground">
