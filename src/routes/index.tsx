@@ -13,6 +13,7 @@ import type * as GeoJSON from "geojson";
 import { BasemapSwitcher, LayerPanel, SearchBox } from "@/components/MapPanels";
 import type { DrawMode, FlyToTarget, MapView } from "@/components/LeafletMap";
 import { DrawToolbar, SessionControls } from "@/components/MapTools";
+import { ResponsiveMapControls } from "@/components/ResponsiveMapControls";
 import { loadSession, saveSession, setSessionPublic, type MapState } from "@/lib/map-sessions";
 import type { Drawing } from "@/lib/measure";
 import {
@@ -92,6 +93,7 @@ function MapViewerPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [drawMode, setDrawMode] = useState<DrawMode>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [drawings, setDrawings] = useState<Drawing[]>([]);
   const viewRef = useRef<MapView | null>(null);
   const [jumpView, setJumpView] = useState<MapView | null>(null);
@@ -393,10 +395,11 @@ function MapViewerPage() {
         </ClientOnly>
       </div>
 
-      {/* Header */}
-      <div className="pointer-events-none absolute inset-x-2 top-2 z-[1100] flex flex-col gap-2 sm:inset-x-3 sm:top-3 sm:flex-row sm:items-start sm:justify-between">
-      <header className="flex min-w-0 flex-col gap-2">
-        <div className="pointer-events-auto w-full sm:w-fit rounded-xl border border-border bg-card/90 px-3 py-2 shadow-lg backdrop-blur">
+      <ResponsiveMapControls
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        header={<header className="flex min-w-0 flex-col gap-2">
+        <div className="map-tool-panel pointer-events-auto w-full sm:w-fit rounded-xl border border-border bg-card/90 px-3 py-2 shadow-lg backdrop-blur">
           <h1 className="text-sm font-bold tracking-tight text-foreground">GIS Map Viewer</h1>
           <p className="text-[11px] text-muted-foreground">
             ArcGIS · WMS · GeoJSON · OpenStreetMap
@@ -409,7 +412,7 @@ function MapViewerPage() {
           </Link>
         </div>
 
-        <SearchBox onPick={(r) => setFlyTo({ ...r, zoom: 12 })} />
+        <SearchBox onPick={(r) => { setFlyTo({ ...r, zoom: 12 }); setMenuOpen(false); }} />
         <SessionControls
           currentId={session.id}
           currentName={session.name}
@@ -417,19 +420,18 @@ function MapViewerPage() {
           isPublic={session.isPublic}
           onSave={saveMap}
           onShare={shareMap}
-          onOpen={(id) => void openMap(id)}
+          onOpen={(id) => { void openMap(id); setMenuOpen(false); }}
           onNew={newMap}
         />
         <DrawToolbar
           mode={drawMode}
-          onMode={setDrawMode}
+          onMode={(mode) => { setDrawMode(mode); if (mode) setMenuOpen(false); }}
           drawingCount={drawings.length}
           onClear={() => setDrawings([])}
         />
-      </header>
+      </header>}
 
-      {/* Layer panel */}
-      <div className="flex min-w-0 flex-col items-stretch gap-2 sm:items-end">
+      layers={<div className="flex min-w-0 flex-col items-stretch gap-2 sm:items-end">
         <LayerPanel
           overlays={overlays}
           uploading={uploading}
@@ -448,13 +450,9 @@ function MapViewerPage() {
             {uploadError}
           </div>
         )}
-      </div>
-      </div>
-
-      {/* Basemap switcher */}
-      <div className="pointer-events-none absolute bottom-8 left-2 z-[1100]">
-        <BasemapSwitcher value={basemapId} onChange={changeBasemap} />
-      </div>
+      </div>}
+      basemap={<BasemapSwitcher value={basemapId} onChange={changeBasemap} />}
+      />
     </div>
   );
 }

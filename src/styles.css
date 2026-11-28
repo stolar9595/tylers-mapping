@@ -142,3 +142,49 @@
     color: var(--color-foreground);
   }
 }
+
+/* Compact map tools share one scrollable sidebar; desktop panels stay unchanged. */
+.map-sidebar .map-tool-panel {
+  width: 100%;
+  max-width: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  backdrop-filter: none;
+}
+.map-sidebar header {
+  padding-block: 8px;
+}
+.map-sidebar .map-layer-panel {
+  max-height: none;
+  border-block: 1px solid var(--border);
+}
+.map-sidebar .map-layer-panel > div {
+  overflow: visible;
+}
+.map-sidebar .map-basemap-options {
+  position: static;
+  width: 100%;
+  margin-block: 8px 0;
+}
+.map-sidebar button {
+  min-height: 40px;
+}
+.map-sidebar input:not([type="range"]):not([type="file"]) {
+  min-height: 40px;
+  min-width: 0;
+  font-size: 16px;
+}
+.catalog-form > input,
+.catalog-form > select {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 767px), (max-width: 1023px) and (orientation: portrait) {
+  .leaflet-control-zoom a {
+    width: 40px;
+    height: 40px;
+    line-height: 40px;
+  }
+}

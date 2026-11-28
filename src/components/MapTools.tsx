@@ -5,8 +5,9 @@ import { Check, FolderOpen, Link2, MapPin, PenLine, Ruler, Save, Square, Trash2 
 import { supabase } from "@/integrations/supabase/client";
 import type { DrawMode } from "@/components/LeafletMap";
 import { deleteSession, listMySessions, type MapSessionSummary } from "@/lib/map-sessions";
+import { Button } from "@/components/ui/button";
 
-const panelClass = "pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
+const panelClass = "map-tool-panel pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
 const btn =
   "inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50";
 
@@ -27,10 +28,10 @@ export function DrawToolbar({
     { id: "note", label: "Note", Icon: MapPin },
   ];
   return (
-    <div className={`${panelClass} flex items-center gap-1 p-1`}>
+    <div className={`${panelClass} flex flex-wrap items-center gap-1 p-1`}>
       <PenLine className="mx-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
       {tools.map(({ id, label, Icon }) => (
-        <button
+        <Button variant="ghost" size="sm"
           key={id}
           type="button"
           aria-pressed={mode === id}
@@ -38,12 +39,12 @@ export function DrawToolbar({
           className={`${btn} ${mode === id ? "border-primary bg-primary/20 text-primary" : ""}`}
         >
           <Icon className="h-3.5 w-3.5" /> {label}
-        </button>
+        </Button>
       ))}
       {drawingCount > 0 && (
-        <button type="button" onClick={onClear} className={btn} title="Clear drawings">
+        <Button variant="ghost" size="sm" type="button" onClick={onClear} className={btn} title="Clear drawings">
           <Trash2 className="h-3.5 w-3.5" /> Clear
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -122,15 +123,15 @@ export function SessionControls({
         </div>
       )}
       <div className="flex flex-wrap gap-1">
-        <button type="button" disabled={busy} className={btn} onClick={() => run(() => onSave(!isMine || !currentId), "Map saved")}>
+        <Button variant="ghost" size="sm" type="button" disabled={busy} className={btn} onClick={() => run(() => onSave(!isMine || !currentId), "Map saved")}>
           <Save className="h-3.5 w-3.5" /> {currentId && isMine ? "Save" : "Save map"}
-        </button>
+        </Button>
         {currentId && isMine && (
-          <button type="button" disabled={busy} className={btn} onClick={() => run(onShare, "Share link copied")}>
+          <Button variant="ghost" size="sm" type="button" disabled={busy} className={btn} onClick={() => run(onShare, "Share link copied")}>
             {isPublic ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />} Share link
-          </button>
+          </Button>
         )}
-        <button
+        <Button variant="ghost" size="sm"
           type="button"
           className={btn}
           onClick={async () => {
@@ -140,11 +141,11 @@ export function SessionControls({
           }}
         >
           <FolderOpen className="h-3.5 w-3.5" /> My maps
-        </button>
+        </Button>
         {currentId && (
-          <button type="button" className={btn} onClick={onNew}>
+          <Button variant="ghost" size="sm" type="button" className={btn} onClick={onNew}>
             New
-          </button>
+          </Button>
         )}
       </div>
       {msg && <div className="px-1 text-muted-foreground">{msg}</div>}
@@ -153,7 +154,7 @@ export function SessionControls({
           {maps.length === 0 && <li className="px-1 text-muted-foreground">No saved maps yet.</li>}
           {maps.map((m) => (
             <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 className="truncate rounded px-1 py-1 text-left hover:bg-accent"
                 onClick={() => {
@@ -163,15 +164,15 @@ export function SessionControls({
               >
                 {m.name}
                 {m.isPublic && <span className="ml-1 text-muted-foreground">· shared</span>}
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 type="button"
                 aria-label={`Delete ${m.name}`}
                 className="rounded p-1 text-muted-foreground hover:text-destructive"
                 onClick={() => run(() => deleteSession(m.id), "Map deleted")}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

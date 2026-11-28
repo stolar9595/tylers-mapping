@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   Eye,
   EyeOff,
@@ -18,6 +18,7 @@ import {
   detectServiceType,
   type OverlayLayer,
 } from "@/lib/map-layers";
+import { Button } from "@/components/ui/button";
 
 export interface SearchResult {
   display_name: string;
@@ -26,7 +27,7 @@ export interface SearchResult {
 }
 
 const panelClass =
-  "pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
+  "map-tool-panel pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
 
 export function SearchBox({
   onPick,
@@ -70,21 +71,21 @@ export function SearchBox({
           className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
         />
         {results.length > 0 && (
-          <button
+          <Button variant="ghost" size="sm"
             type="button"
             onClick={() => setResults([])}
             className="text-muted-foreground hover:text-foreground"
             aria-label="Clear results"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         )}
       </form>
       {results.length > 0 && (
         <ul className="max-h-64 overflow-auto border-t border-border">
           {results.map((r, i) => (
             <li key={i}>
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => {
                   onPick({ lat: Number(r.lat), lng: Number(r.lon), label: r.display_name });
@@ -93,7 +94,7 @@ export function SearchBox({
                 className="w-full px-3 py-2 text-left text-xs text-foreground hover:bg-accent"
               >
                 {r.display_name}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -122,19 +123,17 @@ export function LayerPanel({
   uploading: boolean;
 }) {
   const [open, setOpen] = useState(true);
-  useEffect(() => {
-    if (window.innerWidth < 640) setOpen(false);
-  }, []);
   const [url, setUrl] = useState("");
   const [wmsLayers, setWmsLayers] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className={`${panelClass} flex max-h-[55dvh] sm:max-h-[70vh] w-full sm:w-80 flex-col`}>
-      <button
+    <div className={`${panelClass} map-layer-panel flex max-h-[55dvh] sm:max-h-[70vh] w-full sm:w-80 flex-col`}>
+      <Button variant="ghost" size="sm"
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-semibold text-foreground"
       >
         <Layers className="h-4 w-4" />
@@ -142,7 +141,7 @@ export function LayerPanel({
         <span className="ml-auto text-xs font-normal text-muted-foreground">
           {overlays.filter((o) => o.visible).length} active
         </span>
-      </button>
+      </Button>
 
       {open && (
         <div className="overflow-auto border-t border-border">
@@ -150,14 +149,14 @@ export function LayerPanel({
             {overlays.map((o) => (
               <li key={o.id} className="px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button variant="ghost" size="sm"
                     type="button"
                     onClick={() => onToggle(o.id)}
                     className="text-muted-foreground hover:text-foreground"
                     aria-label={o.visible ? "Hide layer" : "Show layer"}
                   >
                     {o.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                  </button>
+                  </Button>
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-foreground">
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -166,14 +165,14 @@ export function LayerPanel({
                     <span className="truncate">{o.name}</span>
                   </span>
                   {!o.builtin && (
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
                       onClick={() => onRemove(o.id)}
                       className="ml-auto text-muted-foreground hover:text-destructive"
                       aria-label="Remove layer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {o.visible && (
@@ -200,7 +199,7 @@ export function LayerPanel({
               {OSM_TILE_OVERLAYS.map((t) => {
                 const added = overlays.some((o) => o.id === t.id);
                 return (
-                  <button
+                  <Button variant="ghost" size="sm"
                     key={t.id}
                     type="button"
                     title={t.description}
@@ -214,7 +213,7 @@ export function LayerPanel({
                   >
                     {added ? "✓ " : "+ "}
                     {t.name}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -239,8 +238,8 @@ export function LayerPanel({
               />
             )}
             {error && <p className="text-xs text-destructive">{error}</p>}
-            <div className="flex gap-2">
-              <button
+            <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => {
                   const err = onAddUrl(url.trim(), wmsLayers.trim());
@@ -253,8 +252,8 @@ export function LayerPanel({
                 className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
               >
                 <Plus className="h-3.5 w-3.5" /> Add layer
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 type="button"
                 disabled={uploading}
                 onClick={() => fileRef.current?.click()}
@@ -266,7 +265,7 @@ export function LayerPanel({
                   <Upload className="h-3.5 w-3.5" />
                 )}
                 Upload GeoJSON / CSV
-              </button>
+              </Button>
               <input
                 ref={fileRef}
                 type="file"
@@ -298,19 +297,19 @@ export function BasemapSwitcher({
 
   return (
     <div className={`${panelClass} relative`}>
-      <button
+      <Button variant="ghost" size="sm"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-foreground"
       >
         <MapIcon className="h-4 w-4" />
         <span className="max-w-36 truncate text-xs">{current.name}</span>
-      </button>
+      </Button>
       {open && (
-        <ul className="absolute right-0 bottom-full mb-2 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+        <ul className="map-basemap-options absolute left-0 bottom-full mb-2 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
           {BASEMAPS.map((b) => (
             <li key={b.id}>
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => {
                   onChange(b.id);
@@ -321,7 +320,7 @@ export function BasemapSwitcher({
                 }`}
               >
                 {b.name}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

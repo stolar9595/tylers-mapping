@@ -19,3 +19,4 @@
 - MCP uses SDK-generated TanStack routes and OAuth client-claim verification; all database tools use a lazy caller-scoped client and own-map filters. Why: preserve identity and RLS without exposing browser sessions or widening public access.
 - Browser-local tools use useWebMCP in their owning screens, shared UI actions, and static fail-open telemetry; omit consequential actions. Why: keep screen permissions and tool lifetimes aligned with the normal UI.
 - Sign-in validates local return paths once and preserves them through password, email confirmation and existing social providers. Why: consent requests must survive every offered login method without open redirects.
+- Map controls use a shared responsive wrapper: a left drawer below 768px or on portrait screens below 1024px, existing floating panels otherwise; navigation stays on the map. Why: keep portrait maps unobstructed without changing desktop workflows.

@@ -235,8 +235,8 @@ function CatalogPage() {
   }
 
   return (
-    <div className="dark min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-5xl px-4 py-8">
+    <div className="dark min-h-screen w-full bg-background text-foreground">
+      <div className="mx-auto w-full min-w-0 max-w-5xl px-4 py-5 sm:py-8">
         <Link
           to="/"
           className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -245,10 +245,10 @@ function CatalogPage() {
           Back to map
         </Link>
 
-        <header className="mt-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-              <Database className="h-6 w-6 text-primary" />
+        <header className="mt-4 grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
+              <Database className="h-6 w-6 shrink-0 text-primary" />
               Dataset catalog
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
@@ -298,20 +298,20 @@ function CatalogPage() {
               e.preventDefault();
               saveMutation.mutate(form);
             }}
-            className="mt-5 grid gap-2.5 rounded-xl border border-border bg-card p-4 sm:grid-cols-2"
+            className="catalog-form mt-5 grid min-w-0 gap-2.5 rounded-xl border border-border bg-card p-4 sm:grid-cols-2"
           >
             <div className="flex items-center justify-between sm:col-span-2">
               <h2 className="text-sm font-semibold">
                 {form.id ? "Edit dataset" : "Add dataset"}
               </h2>
-              <button
+              <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => setForm(null)}
                 aria-label="Close form"
                 className="text-muted-foreground hover:text-foreground"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
             <input
               required
@@ -394,20 +394,20 @@ function CatalogPage() {
               <p className="text-xs text-destructive sm:col-span-2">{formError}</p>
             )}
             <div className="sm:col-span-2">
-              <button
+              <Button variant="ghost" size="sm"
                 type="submit"
                 disabled={saveMutation.isPending}
                 className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
                 {saveMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {form.id ? "Save changes" : "Add dataset"}
-              </button>
+              </Button>
             </div>
           </form>
         )}
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
+        <div className="mt-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}
@@ -419,7 +419,7 @@ function CatalogPage() {
           </div>
           <div className="flex flex-wrap gap-1.5">
             {["All", ...categories].map((c) => (
-              <button
+              <Button variant="ghost" size="sm"
                 key={c}
                 type="button"
                 onClick={() => filterCatalog(query, c)}
@@ -430,7 +430,7 @@ function CatalogPage() {
                 }`}
               >
                 {c}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -452,16 +452,16 @@ function CatalogPage() {
           </p>
         )}
 
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-5 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
           {results.map((d) => {
             const added = selected.includes(d.id);
             return (
               <li
                 key={d.id}
-                className="flex flex-col rounded-xl border border-border bg-card p-4 shadow-sm"
+                className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-sm"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 break-words">
                     <h2 className="text-sm font-semibold text-foreground">{d.name}</h2>
                     <p className="text-[11px] text-muted-foreground">
                       {d.provider} · {d.category}
@@ -488,11 +488,11 @@ function CatalogPage() {
                   {d.url}
                 </code>
 
-                <div className="mt-3 flex gap-2">
-                  <button
+                <div className="mt-3 flex min-w-0 flex-wrap gap-2">
+                  <Button variant="ghost" size="sm"
                     type="button"
                     onClick={() => toggle(d.id)}
-                    className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                       added
                         ? "border border-primary/60 bg-primary/15 text-primary"
                         : "bg-primary text-primary-foreground hover:bg-primary/90"
@@ -507,8 +507,8 @@ function CatalogPage() {
                         <Plus className="h-3.5 w-3.5" /> Add to map
                       </>
                     )}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="ghost" size="sm"
                     type="button"
                     onClick={() => copyUrl(d.id, d.url)}
                     aria-label={`Copy service URL for ${d.name}`}
@@ -519,25 +519,25 @@ function CatalogPage() {
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                  </button>
+                  </Button>
                   {isAdmin && (
                     <>
-                      <button
+                      <Button variant="ghost" size="sm"
                         type="button"
                         onClick={() => editDataset(d)}
                         aria-label={`Edit ${d.name}`}
                         className="inline-flex items-center justify-center rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground"
                       >
                         <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
+                      </Button>
+                      <Button variant="ghost" size="sm"
                         type="button"
                         onClick={() => deleteMutation.mutate(d.id)}
                         aria-label={`Delete ${d.name}`}
                         className="inline-flex items-center justify-center rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
