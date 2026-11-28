@@ -23,3 +23,4 @@
 - Current location is requested only on a user click in the browser; its marker is transient. Why: avoid unsolicited permission prompts and storing device location as map data.
 - Catalog device files are normalized to GeoJSON, uploaded only on confirmed form submission to a private bucket, and readable by visitors only while referenced in the public catalog; storage writes stay admin-only. Why: preserve public map compatibility without exposing unlisted files or device folders.
 - Both device pickers use the shared local dataset reader with lazy-loaded KML/shapefile converters and bounded ZIP expansion. Why: keep format validation and conversion consistent without uploading originals or fetching KML links.
+- Resolve shpjs's but-unzip dependency to its bundled browser entry in Vite, without externalizing it or globally adding browser conditions. Why: its package exports omit the hosting runtime conditions, while its browser entry has no Node dependencies.
