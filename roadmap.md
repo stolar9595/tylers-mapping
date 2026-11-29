@@ -1,4 +1,7 @@
 # Request roadmap
+- [x] Favour Canada in new maps, starter layers and place search without changing saved maps.
+- [x] Add verified Canadian datasets and show them first; preserve existing catalog entries.
+- [x] Verify Canadian services, search behaviour and phone/desktop map display.
 - [x] Import KML and zipped shapefiles through both device pickers; verify conversion, catalog publication, and map display.
 - [x] Let the catalog dataset bar select device files, publish validated data, and verify it loads on the map.
 - [x] Move portrait map tools into an expandable sidebar while preserving desktop and on-map navigation.

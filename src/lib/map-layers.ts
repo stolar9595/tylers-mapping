@@ -9,9 +9,18 @@ export interface BasemapDef {
   url: string;
   attribution: string;
   maxZoom: number;
+  wmsLayers?: string;
 }
 
 export const BASEMAPS: BasemapDef[] = [
+  {
+    id: "canada-toporama",
+    name: "Canada Topographic (NRCan)",
+    url: "https://maps.geogratis.gc.ca/wms/toporama_en",
+    wmsLayers: "WMS-Toporama",
+    attribution: "Natural Resources Canada — Toporama, Open Government Licence – Canada",
+    maxZoom: 18,
+  },
   {
     id: "esri-imagery",
     name: "Satellite (Esri)",
@@ -134,6 +143,39 @@ export function tileOverlayToLayer(def: TileOverlayDef): OverlayLayer {
 
 export const STARTER_LAYERS: OverlayLayer[] = [
   {
+    id: "canada-boundaries",
+    name: "Canada Boundaries (NRCan)",
+    type: "wms",
+    url: "https://maps.geogratis.gc.ca/wms/toporama_en",
+    wmsLayers: "boundaries",
+    visible: false,
+    opacity: 0.8,
+    color: "#f59e0b",
+    builtin: true,
+  },
+  {
+    id: "canada-water",
+    name: "Canada Lakes & Rivers (NRCan)",
+    type: "wms",
+    url: "https://maps.geogratis.gc.ca/wms/toporama_en",
+    wmsLayers: "hydrography",
+    visible: false,
+    opacity: 0.8,
+    color: "#38bdf8",
+    builtin: true,
+  },
+  {
+    id: "canada-weather-radar",
+    name: "Canada Weather Radar (ECCC)",
+    type: "wms",
+    url: "https://geo.weather.gc.ca/geomet",
+    wmsLayers: "RADAR_1KM_RRAI",
+    visible: true,
+    opacity: 0.7,
+    color: "#22c55e",
+    builtin: true,
+  },
+  {
     id: "world-countries",
     name: "World Countries",
     type: "geojson",
@@ -151,27 +193,6 @@ export const STARTER_LAYERS: OverlayLayer[] = [
     visible: false,
     opacity: 1,
     color: "#38bdf8",
-    builtin: true,
-  },
-  {
-    id: "usgs-earthquakes",
-    name: "Earthquakes (24h, USGS)",
-    type: "geojson",
-    url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
-    visible: true,
-    opacity: 0.9,
-    color: "#f43f5e",
-    builtin: true,
-  },
-  {
-    id: "noaa-radar",
-    name: "US Weather Radar (WMS)",
-    type: "wms",
-    url: "https://nowcoast.noaa.gov/geoserver/observations/weather_radar/ows",
-    wmsLayers: "base_reflectivity_mosaic",
-    visible: false,
-    opacity: 0.7,
-    color: "#22c55e",
     builtin: true,
   },
 ];

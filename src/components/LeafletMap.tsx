@@ -8,6 +8,7 @@ import "leaflet/dist/leaflet.css";
 
 import { BASEMAPS, type OverlayLayer } from "@/lib/map-layers";
 import { fetchMapGeoJSON } from "@/lib/catalog-files";
+import { DEFAULT_MAP_VIEW } from "@/lib/geographic-preference";
 import {
   drawingSummary,
   formatArea,
@@ -203,18 +204,14 @@ export default function LeafletMap({
   const [locationControl, setLocationControl] = useState<HTMLElement | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [coords, setCoords] = useState<{ lat: number; lng: number; zoom: number }>({
-    lat: 20,
-    lng: 0,
-    zoom: 3,
-  });
+  const [coords, setCoords] = useState(DEFAULT_MAP_VIEW);
 
   // Init map once
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const map = L.map(containerRef.current, {
-      center: [20, 0],
-      zoom: 3,
+      center: [DEFAULT_MAP_VIEW.lat, DEFAULT_MAP_VIEW.lng],
+      zoom: DEFAULT_MAP_VIEW.zoom,
       zoomControl: false,
       worldCopyJump: true,
     });
@@ -254,6 +251,7 @@ export default function LeafletMap({
     });
     drawingsGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    cbRef.current.onViewChange?.({ ...DEFAULT_MAP_VIEW });
     return () => {
       map.remove();
       mapRef.current = null;
@@ -297,12 +295,16 @@ export default function LeafletMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const def = BASEMAPS.find((b) => b.id === basemapId) ?? BASEMAPS[0]!;
+    const def = BASEMAPS.find((b) => b.id === basemapId) ?? BASEMAPS[0];
+    if (!def) return;
     if (basemapRef.current) map.removeLayer(basemapRef.current);
-    basemapRef.current = L.tileLayer(def.url, {
+    const options = {
       attribution: def.attribution,
       maxZoom: def.maxZoom,
-    }).addTo(map);
+    };
+    basemapRef.current = (def.wmsLayers
+      ? L.tileLayer.wms(def.url, { ...options, layers: def.wmsLayers, format: "image/png" })
+      : L.tileLayer(def.url, options)).addTo(map);
   }, [basemapId]);
 
   // Overlays sync

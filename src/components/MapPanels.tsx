@@ -20,6 +20,7 @@ import {
 } from "@/lib/map-layers";
 import { Button } from "@/components/ui/button";
 import { DATASET_FILE_ACCEPT } from "@/lib/dataset-file";
+import { placeSearchUrl, type SearchArea } from "@/lib/geographic-preference";
 
 export interface SearchResult {
   display_name: string;
@@ -38,6 +39,7 @@ export function SearchBox({
   const [q, setQ] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [busy, setBusy] = useState(false);
+  const [area, setArea] = useState<SearchArea>("canada");
 
   async function runSearch(e?: React.FormEvent) {
     e?.preventDefault();
@@ -46,7 +48,7 @@ export function SearchBox({
     setBusy(true);
     try {
       const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=6&q=${encodeURIComponent(query)}`,
+        placeSearchUrl(query, area),
         { headers: { Accept: "application/json" } },
       );
       setResults((await res.json()) as SearchResult[]);
@@ -69,6 +71,7 @@ export function SearchBox({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search places or addresses…"
+          aria-label="Search places or addresses"
           className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
         />
         {results.length > 0 && (
@@ -82,6 +85,13 @@ export function SearchBox({
           </Button>
         )}
       </form>
+      <div className="flex items-center gap-2 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
+        <label htmlFor="map-search-area">Search area</label>
+        <select id="map-search-area" value={area} onChange={(e) => { setArea(e.target.value === "world" ? "world" : "canada"); setResults([]); }} className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-foreground">
+          <option value="canada">Canada first</option>
+          <option value="world">Worldwide</option>
+        </select>
+      </div>
       {results.length > 0 && (
         <ul className="max-h-64 overflow-auto border-t border-border">
           {results.map((r, i) => (
@@ -295,7 +305,8 @@ export function BasemapSwitcher({
   onChange: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const current = BASEMAPS.find((b) => b.id === value) ?? BASEMAPS[0]!;
+  const current = BASEMAPS.find((b) => b.id === value) ?? BASEMAPS[0];
+  if (!current) return null;
 
   return (
     <div className={`${panelClass} relative`}>

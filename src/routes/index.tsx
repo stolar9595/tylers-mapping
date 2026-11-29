@@ -6,6 +6,7 @@ import { useWebMCP } from "use-webmcp-tool";
 import { runWebMCPTool } from "@/lib/webmcp-telemetry";
 import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
 import { catalogToOverlay, listCatalogDatasets } from "@/lib/catalog.functions";
+import { DEFAULT_BASEMAP_ID, DEFAULT_MAP_VIEW } from "@/lib/geographic-preference";
 
 import { datasetFileName, readDatasetFile } from "@/lib/dataset-file";
 import type * as GeoJSON from "geojson";
@@ -35,17 +36,17 @@ const LeafletMap = lazy(() => import("@/components/LeafletMap"));
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "GIS Map Viewer — Explore ArcGIS & Open Data Layers" },
+      { title: "GIS Map Viewer — Canadian Maps & Open Data" },
       {
         name: "description",
         content:
-          "Interactive map viewer with ArcGIS and WMS layers, place search, and GeoJSON, CSV, KML and zipped shapefile imports. No API key required.",
+          "Explore Canada with NRCan topographic maps, Canadian weather radar, ArcGIS and WMS layers, place search, and GeoJSON, CSV, KML and shapefile imports.",
       },
-      { property: "og:title", content: "GIS Map Viewer — Explore ArcGIS & Open Data Layers" },
+      { property: "og:title", content: "GIS Map Viewer — Canadian Maps & Open Data" },
       {
         property: "og:description",
         content:
-          "Layer public GIS data from ArcGIS and WMS services, search places, and import GeoJSON, CSV, KML and zipped shapefile datasets.",
+          "Canadian topographic maps, lakes, rivers and weather radar alongside worldwide GIS layers and your own datasets.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -55,7 +56,7 @@ export const Route = createFileRoute("/")({
 });
 
 function MapViewerPage() {
-  const [basemapId, setBasemapId] = useState("esri-imagery");
+  const [basemapId, setBasemapId] = useState(DEFAULT_BASEMAP_ID);
   const [overlays, setOverlays] = useState<OverlayLayer[]>(STARTER_LAYERS);
   const [flyTo, setFlyTo] = useState<FlyToTarget | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -63,7 +64,7 @@ function MapViewerPage() {
   const [drawMode, setDrawMode] = useState<DrawMode>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawings, setDrawings] = useState<Drawing[]>([]);
-  const viewRef = useRef<MapView | null>(null);
+  const viewRef = useRef<MapView | null>({ ...DEFAULT_MAP_VIEW });
   const [jumpView, setJumpView] = useState<MapView | null>(null);
   const [session, setSession] = useState<{
     id: string | null;
@@ -86,7 +87,7 @@ function MapViewerPage() {
       return;
     }
     const st = loaded.state;
-    setBasemapId(st.basemapId ?? "esri-imagery");
+    setBasemapId(st.basemapId ?? DEFAULT_BASEMAP_ID);
     setOverlays(st.overlays ?? STARTER_LAYERS);
     setDrawings(st.drawings ?? []);
     if (st.view) setJumpView({ ...st.view });
@@ -120,6 +121,10 @@ function MapViewerPage() {
   }
 
   function newMap() {
+    setBasemapId(DEFAULT_BASEMAP_ID);
+    setFlyTo(null);
+    setJumpView({ ...DEFAULT_MAP_VIEW });
+    viewRef.current = { ...DEFAULT_MAP_VIEW };
     setOverlays(STARTER_LAYERS);
     setDrawings([]);
     setSession({ id: null, name: null, isMine: true, isPublic: false });
@@ -362,7 +367,7 @@ function MapViewerPage() {
         <div className="map-tool-panel pointer-events-auto w-full sm:w-fit rounded-xl border border-border bg-card/90 px-3 py-2 shadow-lg backdrop-blur">
           <h1 className="text-sm font-bold tracking-tight text-foreground">GIS Map Viewer</h1>
           <p className="text-[11px] text-muted-foreground">
-            ArcGIS · WMS · GeoJSON · OpenStreetMap
+            Canada · NRCan · Weather · OpenStreetMap
           </p>
           <Link
             to="/catalog"

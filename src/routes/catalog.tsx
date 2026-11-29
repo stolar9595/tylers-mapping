@@ -32,21 +32,22 @@ import {
   type CatalogDataset,
 } from "@/lib/catalog.functions";
 import type { OverlayType } from "@/lib/map-layers";
+import { canadaFirstDatasets } from "@/lib/geographic-preference";
 
 export const Route = createFileRoute("/catalog")({
   head: () => ({
     meta: [
-      { title: "GIS Dataset Catalog — Manage Map Layers by Name" },
+      { title: "Canadian GIS Dataset Catalog — Maps, Water & Weather" },
       {
         name: "description",
         content:
-          "Manage your GIS dataset catalog: store name, service URL and category in the database, then add layers to the map by name — ArcGIS, WMS, GeoJSON and OSM tiles.",
+          "Browse Canadian GIS datasets from Natural Resources Canada and Environment and Climate Change Canada, alongside worldwide ArcGIS, WMS and GeoJSON layers.",
       },
-      { property: "og:title", content: "GIS Dataset Catalog — Manage Map Layers by Name" },
+      { property: "og:title", content: "Canadian GIS Dataset Catalog — Maps, Water & Weather" },
       {
         property: "og:description",
         content:
-          "A database-backed catalog of ArcGIS, WMS, GeoJSON and OpenStreetMap layers you can add to the map viewer in one click.",
+          "Canadian topography, boundaries, lakes, rivers, roads and weather radar, with worldwide GIS datasets also available.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -144,7 +145,7 @@ function CatalogPage() {
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return datasets.filter((d) => {
+    return canadaFirstDatasets(datasets).filter((d) => {
       if (category !== "All" && d.category !== category) return false;
       if (!q) return true;
       return `${d.name} ${d.provider} ${d.description} ${d.category}`
@@ -290,8 +291,8 @@ function CatalogPage() {
               Dataset catalog
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-              Stored in your database — name, service URL and category. Add any dataset to the
-              map by name; the map loads your picks automatically.
+              Canadian topography, water, transport and weather from NRCan and ECCC,
+              alongside worldwide open data.
             </p>
           </div>
           {signedIn ? (
