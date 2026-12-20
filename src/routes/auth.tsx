@@ -8,19 +8,21 @@ import { Button } from "@/components/ui/button";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (s: Record<string, unknown>): { next?: string } => s['next'] === undefined ? {} : { next: oauthReturnPath(s['next']) },
+  validateSearch: (s: Record<string, unknown>): { next?: string } =>
+    s["next"] === undefined ? {} : { next: oauthReturnPath(s["next"]) },
   head: () => ({
     meta: [
       { title: "Sign in — GIS Map Viewer Accounts" },
       {
         name: "description",
         content:
-           "Sign in to save and share maps, or complete first-account administrator setup for the GIS Map Viewer.",
+          "Sign in to save and share maps, or complete first-account administrator setup for the GIS Map Viewer.",
       },
       { property: "og:title", content: "Sign in — GIS Map Viewer Accounts" },
       {
         property: "og:description",
-        content: "Save and share your GIS maps and claim first-account administrator access after confirming your email.",
+        content:
+          "Save and share your GIS maps and claim first-account administrator access after confirming your email.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -59,7 +61,10 @@ function AuthPage() {
         });
         if (err) throw err;
         if (data.session) navigate({ href: next });
-        else setMessage("Check your email to confirm your account, then sign in. First-account admin setup is on the dataset catalog page.");
+        else
+          setMessage(
+            "Check your email to confirm your account, then sign in. First-account admin setup is on the dataset catalog page.",
+          );
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) throw err;
@@ -130,16 +135,13 @@ function AuthPage() {
               disabled={busy}
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
             >
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <LogIn className="h-4 w-4" />
-              )}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
               {mode === "signin" ? "Sign in" : "Sign up"}
             </Button>
           </form>
 
-          <Button variant="outline"
+          <Button
+            variant="outline"
             type="button"
             onClick={google}
             className="mt-2.5 w-full rounded-md border border-input px-3 py-2 text-sm font-medium hover:bg-accent"
@@ -147,14 +149,13 @@ function AuthPage() {
             Continue with Google
           </Button>
 
-          <Button variant="ghost"
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => setMode(mode === "signin" ? "signup" : "signin")}
             className="mt-3 w-full text-center text-xs text-muted-foreground hover:text-foreground"
           >
-            {mode === "signin"
-              ? "No account? Create one"
-              : "Already have an account? Sign in"}
+            {mode === "signin" ? "No account? Create one" : "Already have an account? Sign in"}
           </Button>
         </div>
       </div>

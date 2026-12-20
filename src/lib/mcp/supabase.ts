@@ -13,7 +13,8 @@ function configuredEnv(names: readonly string[]): string | undefined {
   return undefined;
 }
 function supabaseProjectUrl(): string {
-  const url = configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]) ?? import.meta.env['VITE_SUPABASE_URL'];
+  const url =
+    configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]) ?? import.meta.env["VITE_SUPABASE_URL"];
   if (!url) throw new Error("Database configuration is unavailable");
   return url;
 }
@@ -26,12 +27,18 @@ function supabasePublishableKey(): string {
       const parsed: unknown = JSON.parse(keyset);
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         const keys = parsed as Record<string, unknown>;
-        const key = Object.values(keys).find((v): v is string => typeof v === "string" && v.trim().startsWith("sb_publishable_"))?.trim();
+        const key = Object.values(keys)
+          .find((v): v is string => typeof v === "string" && v.trim().startsWith("sb_publishable_"))
+          ?.trim();
         if (key) return key;
       }
-    } catch { /* Try the legacy publishable key next. */ }
+    } catch {
+      /* Try the legacy publishable key next. */
+    }
   }
-  const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]) ?? import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'];
+  const legacy =
+    configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]) ??
+    import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
   if (legacy) return legacy;
   throw new Error("Database configuration is unavailable");
 }

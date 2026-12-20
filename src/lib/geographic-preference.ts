@@ -13,9 +13,19 @@ export function placeSearchUrl(query: string, area: SearchArea): string {
   return `https://nominatim.openstreetmap.org/search?${params}`;
 }
 
-interface GeographicDataset { name: string; provider: string; url: string; category: string }
+interface GeographicDataset {
+  name: string;
+  provider: string;
+  url: string;
+  category: string;
+}
 export function isCanadianDataset(dataset: GeographicDataset): boolean {
-  if (/\b(canada|canadian|statistics canada|natural resources canada)\b/i.test(`${dataset.name} ${dataset.provider}`)) return true;
+  if (
+    /\b(canada|canadian|statistics canada|natural resources canada)\b/i.test(
+      `${dataset.name} ${dataset.provider}`,
+    )
+  )
+    return true;
   try {
     const host = new URL(dataset.url).hostname;
     return host.endsWith(".gc.ca") || host.endsWith(".statcan.gc.ca");
@@ -25,8 +35,10 @@ export function isCanadianDataset(dataset: GeographicDataset): boolean {
 }
 
 export function canadaFirstDatasets<T extends GeographicDataset>(datasets: T[]): T[] {
-  return [...datasets].sort((a, b) =>
-    Number(isCanadianDataset(b)) - Number(isCanadianDataset(a)) ||
-    a.category.localeCompare(b.category) || a.name.localeCompare(b.name),
+  return [...datasets].sort(
+    (a, b) =>
+      Number(isCanadianDataset(b)) - Number(isCanadianDataset(a)) ||
+      a.category.localeCompare(b.category) ||
+      a.name.localeCompare(b.name),
   );
 }

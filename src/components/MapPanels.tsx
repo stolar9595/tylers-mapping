@@ -58,10 +58,10 @@ export function SearchBox({
     setResults([]);
     setBusy(true);
     try {
-      const res = await fetch(
-        placeSearchUrl(query, area),
-        { signal: request.signal, headers: { Accept: "application/json" } },
-      );
+      const res = await fetch(placeSearchUrl(query, area), {
+        signal: request.signal,
+        headers: { Accept: "application/json" },
+      });
       if (!res.ok) throw new Error();
       const matches = await res.json();
       if (!Array.isArray(matches)) throw new Error();
@@ -91,7 +91,9 @@ export function SearchBox({
           className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
         />
         {results.length > 0 && (
-          <Button variant="ghost" size="sm"
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onClick={() => setResults([])}
             className="text-muted-foreground hover:text-foreground"
@@ -101,10 +103,22 @@ export function SearchBox({
           </Button>
         )}
       </form>
-      {searchMessage && <p role="status" className="px-3 pb-2 text-xs">{searchMessage}</p>}
+      {searchMessage && (
+        <p role="status" className="px-3 pb-2 text-xs">
+          {searchMessage}
+        </p>
+      )}
       <div className="flex items-center gap-2 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
         <label htmlFor="map-search-area">Search area</label>
-        <select id="map-search-area" value={area} onChange={(e) => { setArea(e.target.value === "world" ? "world" : "canada"); setResults([]); }} className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-foreground">
+        <select
+          id="map-search-area"
+          value={area}
+          onChange={(e) => {
+            setArea(e.target.value === "world" ? "world" : "canada");
+            setResults([]);
+          }}
+          className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-foreground"
+        >
           <option value="canada">Canada first</option>
           <option value="world">Worldwide</option>
         </select>
@@ -113,7 +127,9 @@ export function SearchBox({
         <ul className="max-h-64 overflow-auto border-t border-border">
           {results.map((r, i) => (
             <li key={i}>
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={() => {
                   onPick({ lat: Number(r.lat), lng: Number(r.lon), label: r.display_name });
@@ -165,8 +181,12 @@ export function LayerPanel({
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className={`${panelClass} map-layer-panel flex max-h-[55dvh] sm:max-h-[70vh] w-full sm:w-80 flex-col`}>
-      <Button variant="ghost" size="sm"
+    <div
+      className={`${panelClass} map-layer-panel flex max-h-[55dvh] sm:max-h-[70vh] w-full sm:w-80 flex-col`}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
@@ -185,7 +205,9 @@ export function LayerPanel({
             {[...overlays].reverse().map((o) => (
               <li key={o.id} className="px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     onClick={() => onToggle(o.id)}
                     className="text-muted-foreground hover:text-foreground"
@@ -201,7 +223,9 @@ export function LayerPanel({
                     <span className="truncate">{o.name}</span>
                   </span>
                   {!o.builtin && (
-                    <Button variant="ghost" size="sm"
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       onClick={() => onRemove(o.id)}
                       className="ml-auto text-muted-foreground hover:text-destructive"
@@ -223,8 +247,10 @@ export function LayerPanel({
                     aria-label="Opacity"
                   />
                 )}
-                <LayerActions layer={o} overlays={overlays} actions={actions}/>
-                {o.type.startsWith("esri-") && <ArcTools key={o.url} layer={o} change={filter=>onFilter(o.id,filter)}/>}
+                <LayerActions layer={o} overlays={overlays} actions={actions} />
+                {o.type.startsWith("esri-") && (
+                  <ArcTools key={o.url} layer={o} change={(filter) => onFilter(o.id, filter)} />
+                )}
               </li>
             ))}
           </ul>
@@ -237,7 +263,9 @@ export function LayerPanel({
               {OSM_TILE_OVERLAYS.map((t) => {
                 const added = overlays.some((o) => o.id === t.id);
                 return (
-                  <Button variant="ghost" size="sm"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     key={t.id}
                     type="button"
                     title={t.description}
@@ -261,10 +289,20 @@ export function LayerPanel({
             <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
               ArcGIS service, item or WMS
             </p>
-            {!source && <ArcSearch choose={(id) => { setUrl(id); setError(null); }} />}
+            {!source && (
+              <ArcSearch
+                choose={(id) => {
+                  setUrl(id);
+                  setError(null);
+                }}
+              />
+            )}
             <input
               value={url}
-              onChange={(e) => {setUrl(e.target.value);setError(null)}}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setError(null);
+              }}
               aria-label="Service URL or ArcGIS item ID"
               placeholder="Service URL or ArcGIS item ID"
               className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
@@ -277,24 +315,40 @@ export function LayerPanel({
                 className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
               />
             )}
-            {arc && <ArcPicker key={source} source={source} overlays={overlays} add={choices=>{onAddArc(choices);setUrl("");}}/>}
+            {arc && (
+              <ArcPicker
+                key={source}
+                source={source}
+                overlays={overlays}
+                add={(choices) => {
+                  onAddArc(choices);
+                  setUrl("");
+                }}
+              />
+            )}
             {error && <p className="text-xs text-destructive">{error}</p>}
             <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-              {!arc && <Button variant="ghost" size="sm"
-                type="button"
-                onClick={() => {
-                  const err = onAddUrl(url.trim(), wmsLayers.trim());
-                  setError(err);
-                  if (!err) {
-                    setUrl("");
-                    setWmsLayers("");
-                  }
-                }}
-                className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add layer
-              </Button>}
-              <Button variant="ghost" size="sm"
+              {!arc && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  onClick={() => {
+                    const err = onAddUrl(url.trim(), wmsLayers.trim());
+                    setError(err);
+                    if (!err) {
+                      setUrl("");
+                      setWmsLayers("");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Add layer
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 disabled={uploading}
                 onClick={() => fileRef.current?.click()}
@@ -340,7 +394,9 @@ export function BasemapSwitcher({
 
   return (
     <div className={`${panelClass} relative`}>
-      <Button variant="ghost" size="sm"
+      <Button
+        variant="ghost"
+        size="sm"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 px-3 py-2.5 text-sm font-medium text-foreground"
@@ -352,7 +408,9 @@ export function BasemapSwitcher({
         <ul className="map-basemap-options absolute left-0 bottom-full mb-2 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
           {BASEMAPS.map((b) => (
             <li key={b.id}>
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={() => {
                   onChange(b.id);

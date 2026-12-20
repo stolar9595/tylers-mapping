@@ -294,3 +294,35 @@
     height: 97vh;
   }
 }
+
+.map-sidebar {
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+}
+.map-sidebar-scroll {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+.map-sidebar .map-shortcuts button {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  white-space: normal;
+}
+.map-sidebar .map-shortcuts button:last-child {
+  grid-column: 1 / -1;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.map-sidebar button[aria-label], .map-sidebar .layer-actions button {
+  min-width: 44px;
+}
+.map-sidebar select, .map-sidebar input[type="range"] {
+  min-height: 44px;
+  font-size: 16px;
+}
+.map-sidebar .map-layer-panel li > div:first-child > span {
+  overflow-wrap: anywhere;
+}
+@media (max-height: 500px) {
+  .gis-modal { max-height: 96dvh; padding: 0.75rem; }
+  .map-sidebar-scroll { scroll-padding-bottom: 1rem; }
+}

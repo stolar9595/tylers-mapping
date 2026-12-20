@@ -56,7 +56,7 @@ const stateSchema = z.object({
     .array(overlay)
     .refine((items) => new Set(items.map((o) => o.id)).size === items.length),
   drawings: z.array(drawing),
-  bookmarks: z.array(z.object({name:z.string().min(1).max(80),lat,lng,zoom})).optional(),
+  bookmarks: z.array(z.object({ name: z.string().min(1).max(80), lat, lng, zoom })).optional(),
   view: z.object({ lat, lng, zoom }).nullable(),
 });
 

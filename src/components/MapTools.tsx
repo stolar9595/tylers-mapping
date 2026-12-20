@@ -1,13 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, FolderOpen, Link2, MapPin, PenLine, Ruler, Save, Square, Trash2 } from "lucide-react";
+import {
+  Check,
+  FolderOpen,
+  Link2,
+  MapPin,
+  PenLine,
+  Ruler,
+  Save,
+  Square,
+  Trash2,
+} from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import type { DrawMode } from "@/components/LeafletMap";
 import { deleteSession, listMySessions, type MapSessionSummary } from "@/lib/map-sessions";
 import { Button } from "@/components/ui/button";
 
-const panelClass = "map-tool-panel pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
+const panelClass =
+  "map-tool-panel pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
 const btn =
   "inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50";
 
@@ -31,7 +42,9 @@ export function DrawToolbar({
     <div className={`${panelClass} flex flex-wrap items-center gap-1 p-1`}>
       <PenLine className="mx-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden />
       {tools.map(({ id, label, Icon }) => (
-        <Button variant="ghost" size="sm"
+        <Button
+          variant="ghost"
+          size="sm"
           key={id}
           type="button"
           aria-pressed={mode === id}
@@ -42,12 +55,21 @@ export function DrawToolbar({
         </Button>
       ))}
       {drawingCount > 0 && (
-        <Button variant="ghost" size="sm" type="button" onClick={onClear} className={btn} title="Clear drawings">
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          onClick={onClear}
+          className={btn}
+          title="Clear drawings"
+        >
           <Trash2 className="h-3.5 w-3.5" /> Clear
         </Button>
       )}
       {drawingCount > 0 && !mode && (
-        <p className="basis-full px-2 pb-1 text-xs text-muted-foreground">Tap a drawing to edit it. Drag points to move them.</p>
+        <p className="basis-full px-2 pb-1 text-xs text-muted-foreground">
+          Tap a drawing to edit it. Drag points to move them.
+        </p>
       )}
     </div>
   );
@@ -126,22 +148,43 @@ export function SessionControls({
       {currentName && (
         <div className="truncate px-1 font-semibold">
           {currentName}
-          {!isMine && <span className="ml-1 font-normal text-muted-foreground">(shared with you)</span>}
+          {!isMine && (
+            <span className="ml-1 font-normal text-muted-foreground">(shared with you)</span>
+          )}
         </div>
       )}
       <div className="flex flex-wrap gap-1">
-        <Button variant="ghost" size="sm" type="button" disabled={busy} className={btn} onClick={() => run(() => onSave(!isMine || !currentId), "Map saved")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          disabled={busy}
+          className={btn}
+          onClick={() => run(() => onSave(!isMine || !currentId), "Map saved")}
+        >
           <Save className="h-3.5 w-3.5" /> {currentId && isMine ? "Save" : "Save map"}
         </Button>
         {currentId && isMine && isPublic && (
-          <Button size="sm" disabled={busy} onClick={() => run(onPrivate, "Map is private")}>Make private</Button>
-        )}
-        {currentId && isMine && (
-          <Button variant="ghost" size="sm" type="button" disabled={busy} className={btn} onClick={() => run(onShare, "Share link copied")}>
-            {isPublic ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />} Share link
+          <Button size="sm" disabled={busy} onClick={() => run(onPrivate, "Map is private")}>
+            Make private
           </Button>
         )}
-        <Button variant="ghost" size="sm"
+        {currentId && isMine && (
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            disabled={busy}
+            className={btn}
+            onClick={() => run(onShare, "Share link copied")}
+          >
+            {isPublic ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />} Share
+            link
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           className={btn}
           onClick={async () => {
@@ -153,7 +196,14 @@ export function SessionControls({
           <FolderOpen className="h-3.5 w-3.5" /> My maps
         </Button>
         {currentId && (
-          <Button variant="ghost" size="sm" type="button" className={btn} disabled={busy} onClick={onNew}>
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            className={btn}
+            disabled={busy}
+            onClick={onNew}
+          >
             New
           </Button>
         )}
@@ -164,7 +214,9 @@ export function SessionControls({
           {maps.length === 0 && <li className="px-1 text-muted-foreground">No saved maps yet.</li>}
           {maps.map((m) => (
             <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 className="truncate rounded px-1 py-1 text-left hover:bg-accent"
                 onClick={() => {
@@ -176,16 +228,19 @@ export function SessionControls({
                 {m.name}
                 {m.isPublic && <span className="ml-1 text-muted-foreground">· shared</span>}
               </Button>
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 aria-label={`Delete ${m.name}`}
                 className="rounded p-1 text-muted-foreground hover:text-destructive"
                 disabled={busy}
                 onClick={() => {
-                  if (window.confirm("Delete this saved map?")) void run(async () => {
-                    await deleteSession(m.id);
-                    if (m.id === currentId) onDeleted();
-                  }, "Map deleted");
+                  if (window.confirm("Delete this saved map?"))
+                    void run(async () => {
+                      await deleteSession(m.id);
+                      if (m.id === currentId) onDeleted();
+                    }, "Map deleted");
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" />

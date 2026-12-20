@@ -6,17 +6,34 @@ test("one degree of longitude at the equator is ~111.2 km", () => {
 });
 
 test("path length sums segments", () => {
-  expect(pathLength([[0, 0], [0, 1], [0, 2]])).toBeCloseTo(2 * haversine([0, 0], [0, 1]), 3);
+  expect(
+    pathLength([
+      [0, 0],
+      [0, 1],
+      [0, 2],
+    ]),
+  ).toBeCloseTo(2 * haversine([0, 0], [0, 1]), 3);
 });
 
 test("1°x1° square at the equator is ~12,364 km²", () => {
-  const a = polygonArea([[0, 0], [0, 1], [1, 1], [1, 0]]) / 1e6;
+  const a =
+    polygonArea([
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 0],
+    ]) / 1e6;
   expect(a).toBeGreaterThan(12300);
   expect(a).toBeLessThan(12400);
 });
 
 test("area needs at least three points", () => {
-  expect(polygonArea([[0, 0], [1, 1]])).toBe(0);
+  expect(
+    polygonArea([
+      [0, 0],
+      [1, 1],
+    ]),
+  ).toBe(0);
 });
 
 test("formatting switches units", () => {
@@ -26,7 +43,26 @@ test("formatting switches units", () => {
 });
 
 test("date line polygons use the short arc in either direction", () => {
-  const expected = polygonArea([[0, 179], [0, 181], [1, 181], [1, 179]]);
-  expect(polygonArea([[0, 179], [0, -179], [1, -179], [1, 179]])).toBeCloseTo(expected, 2);
-  expect(polygonArea([[1, 179], [1, -179], [0, -179], [0, 179]])).toBeCloseTo(expected, 2);
+  const expected = polygonArea([
+    [0, 179],
+    [0, 181],
+    [1, 181],
+    [1, 179],
+  ]);
+  expect(
+    polygonArea([
+      [0, 179],
+      [0, -179],
+      [1, -179],
+      [1, 179],
+    ]),
+  ).toBeCloseTo(expected, 2);
+  expect(
+    polygonArea([
+      [1, 179],
+      [1, -179],
+      [0, -179],
+      [0, 179],
+    ]),
+  ).toBeCloseTo(expected, 2);
 });

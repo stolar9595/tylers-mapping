@@ -26,72 +26,101 @@ async function scenario(run: (db: PGlite) => Promise<void>) {
         ('${firstId}', '2026-11-27T13:00:00Z', '2026-11-27T13:01:00Z'),
         ('${laterId}', '2026-11-27T13:02:00Z', '2026-11-27T13:03:00Z');
     `);
-    await db.exec(await readFile(new URL('../../drizzle/migrations/0001_secure_first_account_admin_setup.sql', import.meta.url), 'utf8'));
+    await db.exec(
+      await readFile(
+        new URL(
+          "../../drizzle/migrations/0001_secure_first_account_admin_setup.sql",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
     await run(db);
-  } finally { await db.close(); }
+  } finally {
+    await db.close();
+  }
 }
 async function signIn(db: PGlite, id: string) {
   await db.query("select set_config('request.jwt.claim.sub', $1, false)", [id]);
   await db.exec("SET ROLE authenticated");
 }
 async function denied(db: PGlite, query = "select public.claim_first_account_admin()") {
-  try { await db.query(query); return false; }
-  catch (error) { return typeof error === "object" && error !== null && "code" in error && error.code === "42501"; }
+  try {
+    await db.query(query);
+    return false;
+  } catch (error) {
+    return typeof error === "object" && error !== null && "code" in error && error.code === "42501";
+  }
 }
 async function status(db: PGlite) {
-  const result = await db.query<{ status: string }>("select public.get_admin_setup_status() as status");
+  const result = await db.query<{ status: string }>(
+    "select public.get_admin_setup_status() as status",
+  );
   return result.rows[0]?.status;
 }
 
-test("anonymous callers cannot claim admin", async () => scenario(async db => {
-  await db.exec("SET ROLE anon");
-  expect(await denied(db)).toBe(true);
-}));
-test("authenticated calls without a user cannot claim admin", async () => scenario(async db => {
-  await db.exec("SET ROLE authenticated");
-  expect(await denied(db)).toBe(true);
-}));
-test("later confirmed account cannot claim before the first account", async () => scenario(async db => {
-  await signIn(db, laterId);
-  expect(await status(db)).toBe("unavailable");
-  expect(await denied(db)).toBe(true);
-}));
-test("first account must confirm email before claiming", async () => scenario(async db => {
-  await db.query("update auth.users set email_confirmed_at=null where id=$1", [firstId]);
-  await signIn(db, firstId);
-  expect(await status(db)).toBe("unconfirmed");
-  expect(await denied(db)).toBe(true);
-}));
-test("confirmed first account can claim admin", async () => scenario(async db => {
-  await signIn(db, firstId);
-  expect(await status(db)).toBe("eligible");
-  await db.query("select public.claim_first_account_admin()");
-  expect(await status(db)).toBe("admin");
-}));
-test("repeated claims create only one admin role", async () => scenario(async db => {
-  await signIn(db, firstId);
-  await db.query("select public.claim_first_account_admin()");
-  await db.query("select public.claim_first_account_admin()");
-  const result = await db.query<{ count: number }>("select count(*)::int as count from public.user_roles where user_id=auth.uid() and role='admin'");
-  expect(result.rows[0]?.count).toBe(1);
-}));
-test("later accounts cannot claim after setup is completed", async () => scenario(async db => {
-  await signIn(db, firstId);
-  await db.query("select public.claim_first_account_admin()");
-  await signIn(db, laterId);
-  expect(await denied(db)).toBe(true);
-}));
-test("removing admin access cannot reopen first-account setup", async () => scenario(async db => {
-  await signIn(db, firstId);
-  await db.query("select public.claim_first_account_admin()");
-  await db.exec("RESET ROLE");
-  await db.query("delete from public.user_roles where user_id=$1", [firstId]);
-  await signIn(db, firstId);
-  expect(await status(db)).toBe("unavailable");
-  expect(await denied(db)).toBe(true);
-}));
-test("authenticated users cannot write roles or setup directly", async () => scenario(async db => {
-  await signIn(db, laterId);
-  expect(await denied(db, `insert into public.user_roles(user_id,role) values ('${laterId}','admin')`)).toBe(true);
-  expect(await denied(db, "update public.admin_setup set claimed_at=null")).toBe(true);
-}));
+test("anonymous callers cannot claim admin", async () =>
+  scenario(async (db) => {
+    await db.exec("SET ROLE anon");
+    expect(await denied(db)).toBe(true);
+  }));
+test("authenticated calls without a user cannot claim admin", async () =>
+  scenario(async (db) => {
+    await db.exec("SET ROLE authenticated");
+    expect(await denied(db)).toBe(true);
+  }));
+test("later confirmed account cannot claim before the first account", async () =>
+  scenario(async (db) => {
+    await signIn(db, laterId);
+    expect(await status(db)).toBe("unavailable");
+    expect(await denied(db)).toBe(true);
+  }));
+test("first account must confirm email before claiming", async () =>
+  scenario(async (db) => {
+    await db.query("update auth.users set email_confirmed_at=null where id=$1", [firstId]);
+    await signIn(db, firstId);
+    expect(await status(db)).toBe("unconfirmed");
+    expect(await denied(db)).toBe(true);
+  }));
+test("confirmed first account can claim admin", async () =>
+  scenario(async (db) => {
+    await signIn(db, firstId);
+    expect(await status(db)).toBe("eligible");
+    await db.query("select public.claim_first_account_admin()");
+    expect(await status(db)).toBe("admin");
+  }));
+test("repeated claims create only one admin role", async () =>
+  scenario(async (db) => {
+    await signIn(db, firstId);
+    await db.query("select public.claim_first_account_admin()");
+    await db.query("select public.claim_first_account_admin()");
+    const result = await db.query<{ count: number }>(
+      "select count(*)::int as count from public.user_roles where user_id=auth.uid() and role='admin'",
+    );
+    expect(result.rows[0]?.count).toBe(1);
+  }));
+test("later accounts cannot claim after setup is completed", async () =>
+  scenario(async (db) => {
+    await signIn(db, firstId);
+    await db.query("select public.claim_first_account_admin()");
+    await signIn(db, laterId);
+    expect(await denied(db)).toBe(true);
+  }));
+test("removing admin access cannot reopen first-account setup", async () =>
+  scenario(async (db) => {
+    await signIn(db, firstId);
+    await db.query("select public.claim_first_account_admin()");
+    await db.exec("RESET ROLE");
+    await db.query("delete from public.user_roles where user_id=$1", [firstId]);
+    await signIn(db, firstId);
+    expect(await status(db)).toBe("unavailable");
+    expect(await denied(db)).toBe(true);
+  }));
+test("authenticated users cannot write roles or setup directly", async () =>
+  scenario(async (db) => {
+    await signIn(db, laterId);
+    expect(
+      await denied(db, `insert into public.user_roles(user_id,role) values ('${laterId}','admin')`),
+    ).toBe(true);
+    expect(await denied(db, "update public.admin_setup set claimed_at=null")).toBe(true);
+  }));

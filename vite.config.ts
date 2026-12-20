@@ -15,7 +15,9 @@ export default defineConfig({
       alias: {
         // shpjs imports but-unzip, whose exports only declare node/browser.
         // Its bundled browser entry is also safe to bundle for the hosting runtime.
-        "but-unzip": fileURLToPath(new URL("./node_modules/but-unzip/index.browser.min.mjs", import.meta.url)),
+        "but-unzip": fileURLToPath(
+          new URL("./node_modules/but-unzip/index.browser.min.mjs", import.meta.url),
+        ),
       },
     },
   },

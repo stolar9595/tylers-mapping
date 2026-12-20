@@ -13,16 +13,31 @@ test("device CSV becomes map points with longitude first", () => {
 });
 
 test("device GeoJSON retains map geometry and attributes", () => {
-  const result = parseDatasetFile("places.geojson", JSON.stringify({ type: "Feature", properties: { name: "Home" }, geometry: { type: "Point", coordinates: [-97, 49] } }));
+  const result = parseDatasetFile(
+    "places.geojson",
+    JSON.stringify({
+      type: "Feature",
+      properties: { name: "Home" },
+      geometry: { type: "Point", coordinates: [-97, 49] },
+    }),
+  );
   if (result.type !== "Feature") throw new Error("Expected feature");
-  expect(result.properties?.['name']).toBe("Home");
+  expect(result.properties?.["name"]).toBe("Home");
 });
 
 test("non-map JSON and CSV without coordinates are rejected", () => {
-  for (const [name, text] of [["data.json", '{"name":"not a map"}'], ["data.csv", "name,value\nHome,1"], ["data.csv", "lat,lng\n,\n91,181"]]) {
+  for (const [name, text] of [
+    ["data.json", '{"name":"not a map"}'],
+    ["data.csv", "name,value\nHome,1"],
+    ["data.csv", "lat,lng\n,\n91,181"],
+  ]) {
     if (!name || !text) throw new Error("Missing fixture");
     let rejected = false;
-    try { parseDatasetFile(name, text); } catch { rejected = true; }
+    try {
+      parseDatasetFile(name, text);
+    } catch {
+      rejected = true;
+    }
     expect(rejected).toBe(true);
   }
 });

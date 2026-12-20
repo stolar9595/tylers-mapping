@@ -5,15 +5,20 @@ import type { GeoJSON } from "geojson";
 const position = z.array(z.number().finite()).min(2);
 const line = z.array(position).min(2);
 const ring = z.array(position).min(4);
-const geometry: z.ZodType = z.lazy(() => z.discriminatedUnion("type", [
-  z.object({ type: z.literal("Point"), coordinates: position }),
-  z.object({ type: z.literal("MultiPoint"), coordinates: z.array(position).min(1) }),
-  z.object({ type: z.literal("LineString"), coordinates: line }),
-  z.object({ type: z.literal("MultiLineString"), coordinates: z.array(line).min(1) }),
-  z.object({ type: z.literal("Polygon"), coordinates: z.array(ring).min(1) }),
-  z.object({ type: z.literal("MultiPolygon"), coordinates: z.array(z.array(ring).min(1)).min(1) }),
-  z.object({ type: z.literal("GeometryCollection"), geometries: z.array(geometry).min(1) }),
-]));
+const geometry: z.ZodType = z.lazy(() =>
+  z.discriminatedUnion("type", [
+    z.object({ type: z.literal("Point"), coordinates: position }),
+    z.object({ type: z.literal("MultiPoint"), coordinates: z.array(position).min(1) }),
+    z.object({ type: z.literal("LineString"), coordinates: line }),
+    z.object({ type: z.literal("MultiLineString"), coordinates: z.array(line).min(1) }),
+    z.object({ type: z.literal("Polygon"), coordinates: z.array(ring).min(1) }),
+    z.object({
+      type: z.literal("MultiPolygon"),
+      coordinates: z.array(z.array(ring).min(1)).min(1),
+    }),
+    z.object({ type: z.literal("GeometryCollection"), geometries: z.array(geometry).min(1) }),
+  ]),
+);
 const feature = z.object({
   type: z.literal("Feature"),
   geometry,
@@ -40,10 +45,18 @@ export async function readDatasetFile(file: File): Promise<GeoJSON> {
   let result: GeoJSON;
   if (/\.kml$/i.test(file.name)) {
     const text = await file.text();
-    if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new Error("KML files with document types or entities are not supported.");
-    const [{ DOMParser }, { kml }] = await Promise.all([import("@xmldom/xmldom"), import("@tmcw/togeojson")]);
+    if (/<!DOCTYPE|<!ENTITY/i.test(text))
+      throw new Error("KML files with document types or entities are not supported.");
+    const [{ DOMParser }, { kml }] = await Promise.all([
+      import("@xmldom/xmldom"),
+      import("@tmcw/togeojson"),
+    ]);
     try {
-      const doc = new DOMParser({ onError: () => { throw new Error("Invalid XML"); } }).parseFromString(text, "text/xml");
+      const doc = new DOMParser({
+        onError: () => {
+          throw new Error("Invalid XML");
+        },
+      }).parseFromString(text, "text/xml");
       if (doc.documentElement?.localName !== "kml") throw new Error("Not KML");
       result = dataset.parse(kml(doc, { skipNullGeometry: true })) as GeoJSON;
     } catch {
@@ -58,11 +71,15 @@ export async function readDatasetFile(file: File): Promise<GeoJSON> {
         filter: (entry) => {
           expanded += entry.originalSize;
           if (expanded > MAX_EXPANDED_BYTES) throw new Error("Archive exceeds limit");
-          return !entry.name.split("/").includes("__MACOSX") && /\.(shp|dbf|prj|cpg)$/i.test(entry.name);
+          return (
+            !entry.name.split("/").includes("__MACOSX") && /\.(shp|dbf|prj|cpg)$/i.test(entry.name)
+          );
         },
       });
     } catch {
-      throw new Error("Could not read that ZIP. Choose a valid shapefile ZIP smaller than 50 MB when unpacked.");
+      throw new Error(
+        "Could not read that ZIP. Choose a valid shapefile ZIP smaller than 50 MB when unpacked.",
+      );
     }
     // Normalize extension case and preserve folder paths so companion files stay together.
     const normalized: Record<string, Uint8Array> = {};
@@ -72,16 +89,23 @@ export async function readDatasetFile(file: File): Promise<GeoJSON> {
       normalized[key] = bytes;
     }
     const shapes = Object.keys(normalized).filter((name) => name.endsWith(".shp"));
-    if (!shapes.length) throw new Error("The ZIP must contain a .shp file and its matching .dbf file.");
+    if (!shapes.length)
+      throw new Error("The ZIP must contain a .shp file and its matching .dbf file.");
     for (const name of shapes) {
-      if (!normalized[`${name.slice(0, -4)}.dbf`]) throw new Error(`Missing matching .dbf file for ${name}.`);
+      if (!normalized[`${name.slice(0, -4)}.dbf`])
+        throw new Error(`Missing matching .dbf file for ${name}.`);
     }
     const { default: proj4 } = await import("proj4");
     for (const name of shapes) {
       const projection = normalized[`${name.slice(0, -4)}.prj`];
       if (projection) {
-        try { proj4(new TextDecoder().decode(projection)); }
-        catch { throw new Error(`Unsupported projection in ${name}. Include a valid .prj file or export the shapefile as WGS84.`); }
+        try {
+          proj4(new TextDecoder().decode(projection));
+        } catch {
+          throw new Error(
+            `Unsupported projection in ${name}. Include a valid .prj file or export the shapefile as WGS84.`,
+          );
+        }
       }
     }
     try {
@@ -91,20 +115,36 @@ export async function readDatasetFile(file: File): Promise<GeoJSON> {
       new Uint8Array(buffer).set(zip);
       const collections = await shp(buffer);
       const all = Array.isArray(collections) ? collections : [collections];
-      result = dataset.parse({ type: "FeatureCollection", features: all.flatMap((collection) => collection.features) }) as GeoJSON;
+      result = dataset.parse({
+        type: "FeatureCollection",
+        features: all.flatMap((collection) => collection.features),
+      }) as GeoJSON;
       const validCoordinates = (value: unknown): boolean => {
         if (!Array.isArray(value)) return false;
-        if (typeof value[0] === "number") return Math.abs(value[0]) <= 180 && typeof value[1] === "number" && Math.abs(value[1]) <= 90;
+        if (typeof value[0] === "number")
+          return (
+            Math.abs(value[0]) <= 180 && typeof value[1] === "number" && Math.abs(value[1]) <= 90
+          );
         return value.every(validCoordinates);
       };
-      if (result.type === "FeatureCollection" && result.features.some((f) => f.geometry && "coordinates" in f.geometry && !validCoordinates(f.geometry.coordinates))) throw new Error("Coordinates outside WGS84");
+      if (
+        result.type === "FeatureCollection" &&
+        result.features.some(
+          (f) =>
+            f.geometry && "coordinates" in f.geometry && !validCoordinates(f.geometry.coordinates),
+        )
+      )
+        throw new Error("Coordinates outside WGS84");
     } catch {
-      throw new Error("Could not convert that shapefile. Include matching .shp, .dbf and, for projected coordinates, .prj files.");
+      throw new Error(
+        "Could not convert that shapefile. Include matching .shp, .dbf and, for projected coordinates, .prj files.",
+      );
     }
   } else {
     result = parseDatasetFile(file.name, await file.text());
   }
-  if (new Blob([JSON.stringify(result)]).size > MAX_FILE_BYTES) throw new Error("That dataset is too large after conversion (10 MB maximum).");
+  if (new Blob([JSON.stringify(result)]).size > MAX_FILE_BYTES)
+    throw new Error("That dataset is too large after conversion (10 MB maximum).");
   return result;
 }
 
@@ -115,18 +155,35 @@ export function parseDatasetFile(name: string, text: string): GeoJSON {
     if (parsed.errors.length) throw new Error("Could not read that CSV file.");
     const fields = parsed.meta.fields ?? [];
     const lat = fields.find((f) => ["lat", "latitude", "y"].includes(f.trim().toLowerCase()));
-    const lng = fields.find((f) => ["lng", "lon", "long", "longitude", "x"].includes(f.trim().toLowerCase()));
+    const lng = fields.find((f) =>
+      ["lng", "lon", "long", "longitude", "x"].includes(f.trim().toLowerCase()),
+    );
     if (!lat || !lng) throw new Error("CSV needs latitude and longitude columns (lat/lng).");
     const features = parsed.data.flatMap((row) => {
       const latitude = Number(row[lat]);
       const longitude = Number(row[lng]);
-      if (!row[lat]?.trim() || !row[lng]?.trim() || !Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return [];
-      return [{ type: "Feature", geometry: { type: "Point", coordinates: [longitude, latitude] }, properties: row }];
+      if (
+        !row[lat]?.trim() ||
+        !row[lng]?.trim() ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 90 ||
+        Math.abs(longitude) > 180
+      )
+        return [];
+      return [
+        {
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [longitude, latitude] },
+          properties: row,
+        },
+      ];
     });
     if (!features.length) throw new Error("No valid coordinates found in that CSV.");
     return dataset.parse({ type: "FeatureCollection", features }) as GeoJSON;
   }
-  if (!/\.(geojson|json)$/i.test(name)) throw new Error("Choose a GeoJSON, JSON, CSV, KML or zipped shapefile dataset.");
+  if (!/\.(geojson|json)$/i.test(name))
+    throw new Error("Choose a GeoJSON, JSON, CSV, KML or zipped shapefile dataset.");
   try {
     return dataset.parse(JSON.parse(text)) as GeoJSON;
   } catch {

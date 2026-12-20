@@ -10,3 +10,9 @@ Public layers, GPS, downloaded field maps, spatial filtering and NASA imagery wo
 6. Sign in as the map administrator, zoom to street level and finish a short line with **Distance**. In **Field tools**, select the line and choose **Request elevation** once. This sends 32 sampled locations to Esri. Check the chart and the usage dashboard. The profile is temporary and is excluded from saved maps.
 
 If access fails, check admin status, expiration, Elevation privilege, server secret availability and HTTPS access to the service. Revoke any key that has been exposed. Never share a key to troubleshoot an error.
+
+## Elevation usage safeguards
+
+Only signed-in administrators can request a profile. Each request requires confirmation and sends 32 points. The server counts attempts before contacting Esri, including unsuccessful calls. It allows one attempt per 10 seconds and defaults to 30 attempts (960 sampled points) per UTC day per running server instance. Set the server variable `ARCGIS_ELEVATION_DAILY_LIMIT` to a positive integer to adjust it, or `0` to disable requests.
+
+Restarts and additional server instances have independent counters. This safeguard cannot enforce an account-wide spending cap. Check the ArcGIS dashboard for actual usage, billing terms and available alerts. Revoke the credential in ArcGIS to stop all use of that key.

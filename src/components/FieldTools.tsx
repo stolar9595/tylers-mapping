@@ -40,6 +40,12 @@ export function FieldTools({
       sampleLine(selected.points);
       const { data } = await supabase.auth.getSession();
       if (!data.session) throw new Error("Sign in as a map administrator to request elevation.");
+      if (
+        !window.confirm(
+          "Send 32 sampled locations to Esri for a potentially billable elevation profile?",
+        )
+      )
+        return;
       setProfile(await request({ data: selected.points }));
     } catch (e) {
       setProblem(e instanceof Error ? e.message : "Elevation request failed.");
@@ -104,8 +110,8 @@ export function FieldTools({
             </option>
           ))}
         </select>
-        <button disabled={!selected || busy} onClick={() => void load()}>
-          {busy ? "Requesting…" : "Request elevation"}
+        <button disabled={!selected || busy || profile.length > 0} onClick={() => void load()}>
+          {busy ? "Requesting…" : profile.length ? "Profile loaded" : "Request elevation"}
         </button>
         {problem && <p role="alert">{problem}</p>}
         {profile.length > 0 && (

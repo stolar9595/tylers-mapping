@@ -144,7 +144,6 @@ export function tileOverlayToLayer(def: TileOverlayDef): OverlayLayer {
   };
 }
 
-
 export const STARTER_LAYERS: OverlayLayer[] = [
   {
     id: "canada-boundaries",

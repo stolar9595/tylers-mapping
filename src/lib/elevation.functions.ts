@@ -1,3 +1,4 @@
+import { reserveElevation } from "./elevation-budget.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -24,5 +25,7 @@ export const elevationProfile = createServerFn({ method: "POST" })
       throw new Error("Only a signed-in map administrator can request elevation.");
     const key = process.env["ARCGIS_ELEVATION_API_KEY"];
     if (!key) throw new Error("The server elevation key has not been configured.");
-    return fetchHeights(sampleLine(data), key);
+    const points = sampleLine(data);
+    reserveElevation(process.env["ARCGIS_ELEVATION_DAILY_LIMIT"]);
+    return fetchHeights(points, key);
   });

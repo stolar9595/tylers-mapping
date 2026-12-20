@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
-import { AdminSetup, useAdminSetup } from "@/components/AdminSetup";
+import { useAdminSetup } from "@/hooks/useAdminSetup";
+import { AdminSetup } from "@/components/AdminSetup";
 import { Button } from "@/components/ui/button";
 import { DATASET_FILE_ACCEPT, datasetFileName } from "@/lib/dataset-file";
 import { removeCatalogFile, uploadCatalogFile } from "@/lib/catalog-files";
@@ -124,7 +125,12 @@ function CatalogPage() {
   const update = useServerFn(updateCatalogDataset);
   const remove = useServerFn(deleteCatalogDataset);
 
-  const { data: datasets = [], isLoading, isError, refetch } = useQuery({
+  const {
+    data: datasets = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["catalog-datasets"],
     queryFn: () => list(),
   });
@@ -158,43 +164,70 @@ function CatalogPage() {
     return canadaFirstDatasets(datasets).filter((d) => {
       if (category !== "All" && d.category !== category) return false;
       if (!q) return true;
-      return `${d.name} ${d.provider} ${d.description} ${d.category}`
-        .toLowerCase()
-        .includes(q);
+      return `${d.name} ${d.provider} ${d.description} ${d.category}`.toLowerCase().includes(q);
     });
   }, [datasets, query, category]);
 
   function filterCatalog(search: string, nextCategory: string) {
     if (typeof search !== "string") throw new Error("Search must be text.");
-    if (typeof nextCategory !== "string" || !["All", ...categories].includes(nextCategory)) throw new Error("Unknown category; use a category from read_catalog_view.");
+    if (typeof nextCategory !== "string" || !["All", ...categories].includes(nextCategory))
+      throw new Error("Unknown category; use a category from read_catalog_view.");
     setQuery(search);
     setCategory(nextCategory);
   }
   useWebMCP({
     name: "read_catalog_view",
-    description: "Read datasets currently shown in the catalog and available filter categories, respecting the current search and category.",
+    description:
+      "Read datasets currently shown in the catalog and available filter categories, respecting the current search and category.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
-    execute: () => runWebMCPTool("read_catalog_view", () => isLoading ? "Catalog is loading." : `Categories: ${["All", ...categories].join("; ")}.\n${results.length ? results.slice(0, 100).map((d) => `${d.id}: ${d.name} (${d.category}) — ${d.url}`).join("\n") : "No datasets match the current filters."}`),
+    execute: () =>
+      runWebMCPTool("read_catalog_view", () =>
+        isLoading
+          ? "Catalog is loading."
+          : `Categories: ${["All", ...categories].join("; ")}.\n${
+              results.length
+                ? results
+                    .slice(0, 100)
+                    .map((d) => `${d.id}: ${d.name} (${d.category}) — ${d.url}`)
+                    .join("\n")
+                : "No datasets match the current filters."
+            }`,
+      ),
   });
   useWebMCP({
     name: "filter_catalog_view",
-    description: "Change the catalog's search and category filter using a category returned by read_catalog_view.",
-    inputSchema: { type: "object", properties: { search: { type: "string", description: "Search text; an empty string clears the search." }, category: { type: "string", description: "Exact category name, or All." } }, required: ["search", "category"], additionalProperties: false },
-    execute: ({ search, category: nextCategory }: { search: string; category: string }) => runWebMCPTool("filter_catalog_view", () => { if (isLoading) throw new Error("Catalog is still loading."); filterCatalog(search, nextCategory); return "Catalog filters updated."; }),
+    description:
+      "Change the catalog's search and category filter using a category returned by read_catalog_view.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: { type: "string", description: "Search text; an empty string clears the search." },
+        category: { type: "string", description: "Exact category name, or All." },
+      },
+      required: ["search", "category"],
+      additionalProperties: false,
+    },
+    execute: ({ search, category: nextCategory }: { search: string; category: string }) =>
+      runWebMCPTool("filter_catalog_view", () => {
+        if (isLoading) throw new Error("Catalog is still loading.");
+        filterCatalog(search, nextCategory);
+        return "Catalog filters updated.";
+      }),
   });
 
   const saveMutation = useMutation({
     mutationFn: async (f: FormState) => {
       if (f.source === "device" && !f.file) throw new Error("Choose a dataset from your device.");
-      const uploadedUrl = f.source === "device" && f.file ? await uploadCatalogFile(f.file.json) : null;
+      const uploadedUrl =
+        f.source === "device" && f.file ? await uploadCatalogFile(f.file.json) : null;
       const payload = {
         name: f.name,
         url: uploadedUrl ?? f.url,
         category: f.category || "Other",
         provider: f.provider || "Custom",
         description: f.description,
-        type: uploadedUrl ? "geojson" as const : f.type,
+        type: uploadedUrl ? ("geojson" as const) : f.type,
         wmsLayers: f.wmsLayers ? f.wmsLayers : null,
         color: f.color,
       };
@@ -271,14 +304,18 @@ function CatalogPage() {
     setFormError(null);
     try {
       const json = await importDeviceFile(file, true);
-      setForm((current) => current ? {
-        ...current,
-        source: "device",
-        file: { name: file.name, json },
-        name: current.name || datasetFileName(file.name),
-        type: "geojson",
-        wmsLayers: "",
-      } : null);
+      setForm((current) =>
+        current
+          ? {
+              ...current,
+              source: "device",
+              file: { name: file.name, json },
+              name: current.name || datasetFileName(file.name),
+              type: "geojson",
+              wmsLayers: "",
+            }
+          : null,
+      );
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not read that dataset.");
     } finally {
@@ -304,23 +341,27 @@ function CatalogPage() {
               Dataset catalog
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
-              Canadian topography, water, transport and weather from NRCan and ECCC,
-              alongside worldwide open data.
+              Canadian topography, water, transport and weather from NRCan and ECCC, alongside
+              worldwide open data.
             </p>
           </div>
           {signedIn ? (
             <div className="flex items-center gap-2">
-              {isAdmin && <Button
-                type="button"
-                onClick={() => {
-                  setFormError(null);
-                  setForm({ ...EMPTY_FORM });
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-              >
-                <Plus className="h-3.5 w-3.5" /> New dataset
-              </Button>}
-              <Button variant="outline" size="sm"
+              {isAdmin && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setFormError(null);
+                    setForm({ ...EMPTY_FORM });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  <Plus className="h-3.5 w-3.5" /> New dataset
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
                 type="button"
                 onClick={signOut}
                 className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
@@ -339,10 +380,14 @@ function CatalogPage() {
         </header>
 
         {signedIn && <AdminSetup status={adminSetup.data} />}
-        {signedIn && adminSetup.isError && <div className="mt-4 flex items-center gap-2 text-sm text-destructive" role="alert">
-          {adminSetup.error.message}
-          <Button variant="outline" size="sm" onClick={() => adminSetup.refetch()}>Retry</Button>
-        </div>}
+        {signedIn && adminSetup.isError && (
+          <div className="mt-4 flex items-center gap-2 text-sm text-destructive" role="alert">
+            {adminSetup.error.message}
+            <Button variant="outline" size="sm" onClick={() => adminSetup.refetch()}>
+              Retry
+            </Button>
+          </div>
+        )}
 
         {isAdmin && form && (
           <form
@@ -353,10 +398,10 @@ function CatalogPage() {
             className="catalog-form mt-5 grid min-w-0 gap-2.5 rounded-xl border border-border bg-card p-4 sm:grid-cols-2"
           >
             <div className="flex items-center justify-between sm:col-span-2">
-              <h2 className="text-sm font-semibold">
-                {form.id ? "Edit dataset" : "Add dataset"}
-              </h2>
-              <Button variant="ghost" size="sm"
+              <h2 className="text-sm font-semibold">{form.id ? "Edit dataset" : "Add dataset"}</h2>
+              <Button
+                variant="ghost"
+                size="sm"
                 type="button"
                 onClick={() => setForm(null)}
                 aria-label="Close form"
@@ -387,44 +432,98 @@ function CatalogPage() {
                 <option key={c} value={c} />
               ))}
             </datalist>
-            <div className="flex gap-1 rounded-md border border-input p-1 sm:col-span-2" role="group" aria-label="Dataset source">
-              <Button type="button" size="sm" variant={form.source === "device" ? "secondary" : "ghost"} aria-pressed={form.source === "device"} disabled={readingFile || saveMutation.isPending} onClick={() => setForm({ ...form, source: "device" })} className="min-w-0 flex-1">
+            <div
+              className="flex gap-1 rounded-md border border-input p-1 sm:col-span-2"
+              role="group"
+              aria-label="Dataset source"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant={form.source === "device" ? "secondary" : "ghost"}
+                aria-pressed={form.source === "device"}
+                disabled={readingFile || saveMutation.isPending}
+                onClick={() => setForm({ ...form, source: "device" })}
+                className="min-w-0 flex-1"
+              >
                 <FolderOpen /> Device file
               </Button>
-              <Button type="button" size="sm" variant={form.source === "url" ? "secondary" : "ghost"} aria-pressed={form.source === "url"} disabled={readingFile || saveMutation.isPending} onClick={() => setForm({ ...form, source: "url" })} className="min-w-0 flex-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={form.source === "url" ? "secondary" : "ghost"}
+                aria-pressed={form.source === "url"}
+                disabled={readingFile || saveMutation.isPending}
+                onClick={() => setForm({ ...form, source: "url" })}
+                className="min-w-0 flex-1"
+              >
                 Service URL
               </Button>
             </div>
-            {form.source === "device" ? <>
-              <Button type="button" variant="outline" disabled={readingFile || saveMutation.isPending} onClick={() => fileInput.current?.click()} aria-label="Choose dataset from device" className="h-auto min-h-10 w-full min-w-0 justify-start whitespace-normal px-2.5 py-2 text-left sm:col-span-2">
-                {readingFile ? <Loader2 className="animate-spin" /> : <FolderOpen />}
-                <span className="min-w-0 break-all text-muted-foreground">{readingFile ? "Reading dataset…" : form.file?.name ?? "Choose GeoJSON / CSV / KML / Shapefile ZIP…"}</span>
-              </Button>
-              <input ref={fileInput} type="file" accept={DATASET_FILE_ACCEPT} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void chooseDeviceFile(file); }} />
-              {form.file && <label className="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2">
-                <input key={form.file.json} type="checkbox" required className="mt-0.5 accent-primary" />
-                Make this dataset publicly available in the catalog.
-              </label>}
-            </> : <input
+            {form.source === "device" ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={readingFile || saveMutation.isPending}
+                  onClick={() => fileInput.current?.click()}
+                  aria-label="Choose dataset from device"
+                  className="h-auto min-h-10 w-full min-w-0 justify-start whitespace-normal px-2.5 py-2 text-left sm:col-span-2"
+                >
+                  {readingFile ? <Loader2 className="animate-spin" /> : <FolderOpen />}
+                  <span className="min-w-0 break-all text-muted-foreground">
+                    {readingFile
+                      ? "Reading dataset…"
+                      : (form.file?.name ?? "Choose GeoJSON / CSV / KML / Shapefile ZIP…")}
+                  </span>
+                </Button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={DATASET_FILE_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void chooseDeviceFile(file);
+                  }}
+                />
+                {form.file && (
+                  <label className="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2">
+                    <input
+                      key={form.file.json}
+                      type="checkbox"
+                      required
+                      className="mt-0.5 accent-primary"
+                    />
+                    Make this dataset publicly available in the catalog.
+                  </label>
+                )}
+              </>
+            ) : (
+              <input
                 required
                 value={form.url}
                 onChange={(e) => setForm({ ...form, url: e.target.value })}
                 placeholder="https://…/FeatureServer/0"
                 aria-label="Service URL"
                 className="sm:col-span-2 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:border-ring"
-              />}
-            {form.source === "url" && <select
-              value={form.type}
-              onChange={(e) => setForm({ ...form, type: e.target.value as OverlayType })}
-              aria-label="Layer type"
-              className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:border-ring"
-            >
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TYPE_LABEL[t]}
-                </option>
-              ))}
-            </select>}
+              />
+            )}
+            {form.source === "url" && (
+              <select
+                value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value as OverlayType })}
+                aria-label="Layer type"
+                className="rounded-md border border-input bg-background px-2.5 py-1.5 text-sm outline-none focus:border-ring"
+              >
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE_LABEL[t]}
+                  </option>
+                ))}
+              </select>
+            )}
             <input
               value={form.provider}
               onChange={(e) => setForm({ ...form, provider: e.target.value })}
@@ -460,13 +559,15 @@ function CatalogPage() {
                 className="h-8 w-12 rounded border border-input bg-background"
               />
             </div>
-            {formError && (
-              <p className="text-xs text-destructive sm:col-span-2">{formError}</p>
-            )}
+            {formError && <p className="text-xs text-destructive sm:col-span-2">{formError}</p>}
             <div className="sm:col-span-2">
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 type="submit"
-                disabled={saveMutation.isPending || readingFile || (form.source === "device" && !form.file)}
+                disabled={
+                  saveMutation.isPending || readingFile || (form.source === "device" && !form.file)
+                }
                 className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
                 {saveMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -489,7 +590,9 @@ function CatalogPage() {
           </div>
           <div className="flex flex-wrap gap-1.5">
             {["All", ...categories].map((c) => (
-              <Button variant="ghost" size="sm"
+              <Button
+                variant="ghost"
+                size="sm"
                 key={c}
                 type="button"
                 onClick={() => filterCatalog(query, c)}
@@ -516,8 +619,14 @@ function CatalogPage() {
           </div>
         )}
 
-        {cleanupWarning && <p role="alert">File cleanup could not be verified. Check catalog storage before retrying.</p>}
-        {deleteMutation.isError && <p role="alert">Could not delete the dataset. Please try again.</p>}
+        {cleanupWarning && (
+          <p role="alert">
+            File cleanup could not be verified. Check catalog storage before retrying.
+          </p>
+        )}
+        {deleteMutation.isError && (
+          <p role="alert">Could not delete the dataset. Please try again.</p>
+        )}
         {isLoading && (
           <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading catalog…
@@ -561,7 +670,9 @@ function CatalogPage() {
                 </code>
 
                 <div className="mt-3 flex min-w-0 flex-wrap gap-2">
-                  <Button variant="ghost" size="sm"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     onClick={() => toggle(d.id)}
                     className={`inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
@@ -580,7 +691,9 @@ function CatalogPage() {
                       </>
                     )}
                   </Button>
-                  <Button variant="ghost" size="sm"
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     type="button"
                     onClick={() => copyUrl(d.id, d.url)}
                     aria-label={`Copy service URL for ${d.name}`}
@@ -594,7 +707,9 @@ function CatalogPage() {
                   </Button>
                   {isAdmin && (
                     <>
-                      <Button variant="ghost" size="sm"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
                         onClick={() => editDataset(d)}
                         aria-label={`Edit ${d.name}`}
@@ -602,9 +717,14 @@ function CatalogPage() {
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="sm"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         type="button"
-                        onClick={() => { if (window.confirm("Delete this dataset from the public catalog?")) deleteMutation.mutate(d.id); }}
+                        onClick={() => {
+                          if (window.confirm("Delete this dataset from the public catalog?"))
+                            deleteMutation.mutate(d.id);
+                        }}
                         aria-label={`Delete ${d.name}`}
                         className="inline-flex items-center justify-center rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-destructive"
                       >
@@ -618,7 +738,14 @@ function CatalogPage() {
           })}
         </ul>
 
-        {isError && <div role="alert">Catalog unavailable. <button className="underline" onClick={() => void refetch()}>Retry</button></div>}
+        {isError && (
+          <div role="alert">
+            Catalog unavailable.{" "}
+            <button className="underline" onClick={() => void refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
         {!isError && !isLoading && results.length === 0 && (
           <p className="mt-8 text-center text-sm text-muted-foreground">
             No datasets match your filters.

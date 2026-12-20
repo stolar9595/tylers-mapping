@@ -87,12 +87,27 @@ function setLayerOpacity(layer: L.Layer, opacity: number) {
 }
 
 function sameSource(a: OverlayLayer, b: OverlayLayer) {
-  return a.type === b.type && a.url === b.url && a.geojson === b.geojson &&
-    a.weight === b.weight && a.radius === b.radius && a.color === b.color && a.wmsLayers === b.wmsLayers && a.maxZoom === b.maxZoom &&
-    a.attribution === b.attribution && a.arcFilter === b.arcFilter;
+  return (
+    a.type === b.type &&
+    a.url === b.url &&
+    a.geojson === b.geojson &&
+    a.weight === b.weight &&
+    a.radius === b.radius &&
+    a.color === b.color &&
+    a.wmsLayers === b.wmsLayers &&
+    a.maxZoom === b.maxZoom &&
+    a.attribution === b.attribution &&
+    a.arcFilter === b.arcFilter
+  );
 }
 
-function buildOverlay(map: L.Map, pane: string, def: OverlayLayer, failed: () => void, signal: AbortSignal): L.Layer | null {
+function buildOverlay(
+  map: L.Map,
+  pane: string,
+  def: OverlayLayer,
+  failed: () => void,
+  signal: AbortSignal,
+): L.Layer | null {
   switch (def.type) {
     case "esri-feature": {
       if (!def.url) return null;
@@ -133,10 +148,12 @@ function buildOverlay(map: L.Map, pane: string, def: OverlayLayer, failed: () =>
       const id = path?.id;
       return esri.dynamicMapLayer({
         pane,
-        url: path?.root ?? def.url, opacity: def.opacity, f: "image",
+        url: path?.root ?? def.url,
+        opacity: def.opacity,
+        f: "image",
         attribution: escapeHtml(new URL(def.url).hostname),
-        ...(id != null ? {layers: [id]} : {}),
-        ...(id != null && def.arcFilter ? {layerDefs: {[id]: whereClause(def.arcFilter)}} : {}),
+        ...(id != null ? { layers: [id] } : {}),
+        ...(id != null && def.arcFilter ? { layerDefs: { [id]: whereClause(def.arcFilter) } } : {}),
       });
     }
     case "tile": {
@@ -162,14 +179,24 @@ function buildOverlay(map: L.Map, pane: string, def: OverlayLayer, failed: () =>
     case "geojson": {
       if (!def.geojson && !def.url) return null;
       if (def.geojson) {
-        const clusters = clusterPoints(map, def.geojson, def.color, def.opacity, propsPopup, pane, def.radius, def.weight);
+        const clusters = clusterPoints(
+          map,
+          def.geojson,
+          def.color,
+          def.opacity,
+          propsPopup,
+          pane,
+          def.radius,
+          def.weight,
+        );
         if (clusters) return clusters;
       }
       // Dense local vectors use a dedicated canvas. Small datasets use SVG so
       // transparent areas remain clickable through to the layers underneath.
       const data = def.geojson;
       const geometry = data?.type === "Feature" ? data.geometry : data;
-      const dense = (data?.type === "FeatureCollection" && data.features.length >= 1000) ||
+      const dense =
+        (data?.type === "FeatureCollection" && data.features.length >= 1000) ||
         (geometry?.type === "LineString" && geometry.coordinates.length >= 5000) ||
         (geometry?.type === "Polygon" && (geometry.coordinates[0]?.length ?? 0) >= 5000);
       const renderer = dense ? L.canvas({ pane }) : null;
@@ -217,7 +244,9 @@ function buildOverlay(map: L.Map, pane: string, def: OverlayLayer, failed: () =>
               layer.addData(data);
             }
           })
-          .catch(() => { if (!signal.aborted) failed(); });
+          .catch(() => {
+            if (!signal.aborted) failed();
+          });
       }
       return layer;
     }
@@ -252,7 +281,9 @@ export default function LeafletMap({
   const [limited, setLimited] = useState<OverlayLayer | null>(null);
   const [failure, setFailure] = useState<OverlayLayer | null>(null);
   const [retry, setRetry] = useState(0);
-  const overlayRefs = useRef<Map<string, { def: OverlayLayer; layer: L.Layer; pane: string; controller: AbortController }>>(new Map());
+  const overlayRefs = useRef<
+    Map<string, { def: OverlayLayer; layer: L.Layer; pane: string; controller: AbortController }>
+  >(new Map());
   const markerRef = useRef<L.Marker | null>(null);
   const locationMarkerRef = useRef<L.Marker | null>(null);
   const [locationControl, setLocationControl] = useState<HTMLElement | null>(null);
@@ -305,7 +336,13 @@ export default function LeafletMap({
       const pt: LatLng = [e.latlng.lat, e.latlng.lng];
       if (mode === "note") {
         void ask("Annotation text", "", 4096).then((label) => {
-          if (label) cbRef.current.onDrawingAdd?.({ id: `drw-${Date.now()}`, kind: "note", points: [pt], label });
+          if (label)
+            cbRef.current.onDrawingAdd?.({
+              id: `drw-${Date.now()}`,
+              kind: "note",
+              points: [pt],
+              label,
+            });
           cbRef.current.onDrawEnd?.();
         });
         return;
@@ -340,30 +377,43 @@ export default function LeafletMap({
         const point: L.LatLngTuple = [position.latitude, position.longitude];
         if (locationMarkerRef.current) map.removeLayer(locationMarkerRef.current);
         locationMarkerRef.current = L.marker(point, {
-          icon: L.divIcon({ className: "map-location-marker", iconSize: [18, 18], iconAnchor: [9, 9] }),
-        }).addTo(map).bindTooltip("Your current location");
+          icon: L.divIcon({
+            className: "map-location-marker",
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          }),
+        })
+          .addTo(map)
+          .bindTooltip("Your current location");
         map.setView(point, 16);
       },
       (error) => {
         if (mapRef.current !== map) return;
         setLocating(false);
-        setLocationError(error.code === 1
-          ? "Location access was denied. Allow location for this site in your browser, then try again."
-          : error.code === 3
-            ? "Finding your location took too long. Please try again."
-            : "Your location couldn't be found. Check your device's location settings and try again.");
+        setLocationError(
+          error.code === 1
+            ? "Location access was denied. Allow location for this site in your browser, then try again."
+            : error.code === 3
+              ? "Finding your location took too long. Please try again."
+              : "Your location couldn't be found. Check your device's location settings and try again.",
+        );
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   }
 
-  useEffect(()=>{
-    const map=mapRef.current;
-    const last=track.at(-1);
-    if(!map||!last)return;
-    const group=L.layerGroup([L.polyline(track,{color:"#ef4444",weight:4}),L.circleMarker(last,{radius:6,color:"white",fillColor:"#ef4444",fillOpacity:1})]).addTo(map);
-    return ()=>{group.remove()};
-  },[track]);
+  useEffect(() => {
+    const map = mapRef.current;
+    const last = track.at(-1);
+    if (!map || !last) return;
+    const group = L.layerGroup([
+      L.polyline(track, { color: "#ef4444", weight: 4 }),
+      L.circleMarker(last, { radius: 6, color: "white", fillColor: "#ef4444", fillOpacity: 1 }),
+    ]).addTo(map);
+    return () => {
+      group.remove();
+    };
+  }, [track]);
 
   // Basemap sync
   useEffect(() => {
@@ -376,9 +426,11 @@ export default function LeafletMap({
       attribution: def.attribution,
       maxZoom: def.maxZoom,
     };
-    basemapRef.current = (def.wmsLayers
-      ? L.tileLayer.wms(def.url, { ...options, layers: def.wmsLayers, format: "image/png" })
-      : L.tileLayer(def.url, options)).addTo(map);
+    basemapRef.current = (
+      def.wmsLayers
+        ? L.tileLayer.wms(def.url, { ...options, layers: def.wmsLayers, format: "image/png" })
+        : L.tileLayer(def.url, options)
+    ).addTo(map);
   }, [basemapId]);
 
   // Overlays sync
@@ -409,7 +461,7 @@ export default function LeafletMap({
         if (active?.controller === controller) setFailure(active.def);
       };
       // Reuse pane slots across toggles and changes of project.
-      const used = new Set(Array.from(overlayRefs.current.values(), entry => entry.pane));
+      const used = new Set(Array.from(overlayRefs.current.values(), (entry) => entry.pane));
       let slot = 0;
       while (used.has("dataset" + slot)) slot++;
       const pane = "dataset" + slot;
@@ -422,7 +474,10 @@ export default function LeafletMap({
           const current = overlayRefs.current.get(def.id);
           if (current && current.def.opacity !== def.opacity && child instanceof L.Path) {
             const opacity = current.def.opacity;
-            child.setStyle({ opacity, fillOpacity: opacity * (child instanceof L.CircleMarker ? 0.75 : 0.25) });
+            child.setStyle({
+              opacity,
+              fillOpacity: opacity * (child instanceof L.CircleMarker ? 0.75 : 0.25),
+            });
           }
         });
       }
@@ -494,7 +549,7 @@ export default function LeafletMap({
       }).addTo(preview);
       marker.on("dragend", () => {
         const { lat, lng } = marker.getLatLng();
-        setDraft((points) => points.map((p, i): LatLng => i === index ? [lat, lng] : p));
+        setDraft((points) => points.map((p, i): LatLng => (i === index ? [lat, lng] : p)));
       });
     });
   }, [draft, drawMode]);
@@ -509,11 +564,20 @@ export default function LeafletMap({
       const style = { color: "#facc15", weight: 2.5, fillOpacity: 0.2 };
       const layer =
         d.kind === "note"
-          ? L.circleMarker(d.points[0]!, { radius: 6, color: "#facc15", fillColor: "#facc15", fillOpacity: 0.9 })
+          ? L.circleMarker(d.points[0]!, {
+              radius: 6,
+              color: "#facc15",
+              fillColor: "#facc15",
+              fillOpacity: 0.9,
+            })
           : d.kind === "area"
             ? L.polygon(d.points, style)
             : L.polyline(d.points, style);
-      layer.bindTooltip(escapeHtml(drawingSummary(d)), { permanent: true, direction: "top", className: "font-semibold" });
+      layer.bindTooltip(escapeHtml(drawingSummary(d)), {
+        permanent: true,
+        direction: "top",
+        className: "font-semibold",
+      });
       if (!drawMode) {
         layer.on("click", (event) => {
           L.DomEvent.stopPropagation(event);
@@ -565,43 +629,64 @@ export default function LeafletMap({
     <div className="relative h-full w-full">
       {dialog}
       <div ref={containerRef} className="h-full w-full" />
-      {locationControl && createPortal(
-        <Button
-          variant="outline"
-          size="icon"
-          className="map-location-button text-foreground"
-          aria-label="Go to my current location"
-          title={locating ? "Finding your location…" : "Go to my current location"}
-          aria-busy={locating}
-          disabled={locating}
-          onClick={locateUser}
-        >
-          {locating ? <LoaderCircle className="motion-safe:animate-spin" /> : <LocateFixed />}
-        </Button>,
-        locationControl,
-      )}
-      <span role="status" className="sr-only">{locating ? "Finding your location…" : ""}</span>
+      {locationControl &&
+        createPortal(
+          <Button
+            variant="outline"
+            size="icon"
+            className="map-location-button text-foreground"
+            aria-label="Go to my current location"
+            title={locating ? "Finding your location…" : "Go to my current location"}
+            aria-busy={locating}
+            disabled={locating}
+            onClick={locateUser}
+          >
+            {locating ? <LoaderCircle className="motion-safe:animate-spin" /> : <LocateFixed />}
+          </Button>,
+          locationControl,
+        )}
+      <span role="status" className="sr-only">
+        {locating ? "Finding your location…" : ""}
+      </span>
       {limited && overlays.includes(limited) && (
-        <div role="status" className="absolute bottom-10 left-2 z-[1100] max-w-[70vw] rounded bg-card p-2 text-xs text-foreground">
+        <div
+          role="status"
+          className="absolute bottom-10 left-2 z-[1100] max-w-[70vw] rounded bg-card p-2 text-xs text-foreground"
+        >
           {limited.name} reached its feature limit. Zoom in or apply a filter.{" "}
-          <button className="underline" onClick={() => setLimited(null)}>Dismiss</button>
+          <button className="underline" onClick={() => setLimited(null)}>
+            Dismiss
+          </button>
         </div>
       )}
       {failure && overlays.includes(failure) && (
-        <div role="alert" className="absolute left-2 bottom-28 z-[1100] max-w-[70vw] rounded bg-card p-2 text-xs text-foreground">
+        <div
+          role="alert"
+          className="absolute left-2 bottom-28 z-[1100] max-w-[70vw] rounded bg-card p-2 text-xs text-foreground"
+        >
           Could not fully load {failure.name}.{" "}
-          <button className="underline" onClick={() => {
-            overlayRefs.current.get(failure.id)?.controller.abort();
-            overlayRefs.current.get(failure.id)?.layer.remove();
-            overlayRefs.current.delete(failure.id);
-            setFailure(null);
-            setRetry((count) => count + 1);
-          }}>Retry</button>{" "}
-          <button className="underline" onClick={() => setFailure(null)}>Dismiss</button>
+          <button
+            className="underline"
+            onClick={() => {
+              overlayRefs.current.get(failure.id)?.controller.abort();
+              overlayRefs.current.get(failure.id)?.layer.remove();
+              overlayRefs.current.delete(failure.id);
+              setFailure(null);
+              setRetry((count) => count + 1);
+            }}
+          >
+            Retry
+          </button>{" "}
+          <button className="underline" onClick={() => setFailure(null)}>
+            Dismiss
+          </button>
         </div>
       )}
       {locationError && (
-        <div role="alert" className="absolute bottom-32 right-14 z-[1000] max-w-[min(20rem,calc(100%-4rem))] rounded-md border border-border bg-card px-3 py-2 text-sm text-card-foreground shadow-sm">
+        <div
+          role="alert"
+          className="absolute bottom-32 right-14 z-[1000] max-w-[min(20rem,calc(100%-4rem))] rounded-md border border-border bg-card px-3 py-2 text-sm text-card-foreground shadow-sm"
+        >
           {locationError}
         </div>
       )}

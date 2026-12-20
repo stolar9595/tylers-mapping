@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { canadaFirstDatasets, DEFAULT_BASEMAP_ID, DEFAULT_MAP_VIEW, placeSearchUrl } from "../lib/geographic-preference";
+import {
+  canadaFirstDatasets,
+  DEFAULT_BASEMAP_ID,
+  DEFAULT_MAP_VIEW,
+  placeSearchUrl,
+} from "../lib/geographic-preference";
 import { BASEMAPS, STARTER_LAYERS } from "../lib/map-layers";
 
 test("new maps start in Canada with continuous streets and Canadian topography available", () => {
@@ -25,8 +30,18 @@ test("place search prefers Canada without restricting worldwide results", () => 
 });
 
 test("Canadian catalog entries come first without discarding other datasets", () => {
-  const worldwide = { name: "USA States", provider: "Esri", category: "Boundaries", url: "https://example.com/states" };
-  const canada = { name: "Canada Lakes & Rivers", provider: "NRCan", category: "Water", url: "https://maps.geogratis.gc.ca/wms/toporama_en" };
+  const worldwide = {
+    name: "USA States",
+    provider: "Esri",
+    category: "Boundaries",
+    url: "https://example.com/states",
+  };
+  const canada = {
+    name: "Canada Lakes & Rivers",
+    provider: "NRCan",
+    category: "Water",
+    url: "https://maps.geogratis.gc.ca/wms/toporama_en",
+  };
   const original = [worldwide, canada];
   const sorted = canadaFirstDatasets(original);
   expect(sorted[0]).toBe(canada);

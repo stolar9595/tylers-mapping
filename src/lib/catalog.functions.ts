@@ -21,7 +21,11 @@ export interface CatalogDataset {
 
 const datasetInput = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
-  url: z.string().trim().url("Enter a valid URL").refine(safeServiceUrl, "Use HTTPS without credentials"),
+  url: z
+    .string()
+    .trim()
+    .url("Enter a valid URL")
+    .refine(safeServiceUrl, "Use HTTPS without credentials"),
   category: z.string().trim().min(1).max(60).default("Other"),
   provider: z.string().trim().max(80).default("Custom"),
   description: z.string().trim().max(400).default(""),
@@ -87,7 +91,7 @@ export const listCatalogDatasets = createServerFn({ method: "GET" }).handler(
 
 export const createCatalogDataset = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => datasetInput.parse(data))
+  .validator((data: unknown) => datasetInput.parse(data))
   .handler(async ({ data, context }): Promise<CatalogDataset> => {
     const { data: row, error } = await context.supabase
       .from("catalog_datasets")
@@ -109,9 +113,7 @@ export const createCatalogDataset = createServerFn({ method: "POST" })
 
 export const updateCatalogDataset = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) =>
-    datasetInput.extend({ id: z.string().uuid() }).parse(data),
-  )
+  .validator((data: unknown) => datasetInput.extend({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }): Promise<CatalogDataset> => {
     const { data: row, error } = await context.supabase
       .from("catalog_datasets")
@@ -134,12 +136,9 @@ export const updateCatalogDataset = createServerFn({ method: "POST" })
 
 export const deleteCatalogDataset = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
+  .validator((data: unknown) => z.object({ id: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
-      .from("catalog_datasets")
-      .delete()
-      .eq("id", data.id);
+    const { error } = await context.supabase.from("catalog_datasets").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
