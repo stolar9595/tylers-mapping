@@ -27,7 +27,9 @@ export function polygonArea(points: LatLng[]): number {
   for (let i = 0; i < points.length; i++) {
     const p1 = points[i]!;
     const p2 = points[(i + 1) % points.length]!;
-    sum += rad(p2[1] - p1[1]) * (2 + Math.sin(rad(p1[0])) + Math.sin(rad(p2[0])));
+    const delta = (p2[1] - p1[1]) % 360;
+    const shortest = delta > 180 ? delta - 360 : delta < -180 ? delta + 360 : delta;
+    sum += rad(shortest) * (2 + Math.sin(rad(p1[0])) + Math.sin(rad(p2[0])));
   }
   return Math.abs((sum * EARTH_RADIUS_M * EARTH_RADIUS_M) / 2);
 }

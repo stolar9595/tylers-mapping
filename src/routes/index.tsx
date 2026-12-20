@@ -1,3 +1,9 @@
+import { useTrack } from "@/hooks/useTrack";
+import { GisTools, type Tool } from "@/components/GisTools";
+import { reorder, type Bookmark, type Bounds } from "@/lib/gis";
+import { useMapPrompt } from "@/components/useMapPrompt";
+import { deleteUpload, loadUploads, storeUpload } from "@/lib/upload-store";
+import { importDeviceFile } from "@/lib/device-import";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { ClientOnly, Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -8,8 +14,9 @@ import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalo
 import { catalogToOverlay, listCatalogDatasets } from "@/lib/catalog.functions";
 import { DEFAULT_BASEMAP_ID, DEFAULT_MAP_VIEW } from "@/lib/geographic-preference";
 
-import { datasetFileName, readDatasetFile } from "@/lib/dataset-file";
-import type * as GeoJSON from "geojson";
+import { datasetFileName } from "@/lib/dataset-file";
+import { safeServiceUrl } from "@/lib/map-state";
+import { useBlocker } from "@tanstack/react-router";
 
 import { BasemapSwitcher, LayerPanel, SearchBox } from "@/components/MapPanels";
 import type { DrawMode, FlyToTarget, MapView } from "@/components/LeafletMap";
@@ -24,10 +31,7 @@ import {
   tileOverlayToLayer,
   UPLOAD_COLORS,
   detectServiceType,
-  loadStoredUploads,
-  saveStoredUploads,
   type OverlayLayer,
-  type StoredUpload,
 } from "@/lib/map-layers";
 
 // Leaflet is browser-only: lazy-loaded and rendered behind <ClientOnly>.
@@ -61,8 +65,17 @@ function MapViewerPage() {
   const [flyTo, setFlyTo] = useState<FlyToTarget | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const { ask, dialog } = useMapPrompt();
+  const [editing, setEditing] = useState<Drawing | null>(null);
   const [drawMode, setDrawMode] = useState<DrawMode>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [bounds, setBounds] = useState<Bounds|null>(null);
+  const [tool, setTool] = useState<{name:Tool; layerId?:string; view:MapView}|null>(null);
+  function openTool(name:Tool, layerId?:string) {
+    setMenuOpen(false);
+    setTool({name, ...(layerId?{layerId}:{}), view:{...(viewRef.current??DEFAULT_MAP_VIEW)}});
+  }
   const [drawings, setDrawings] = useState<Drawing[]>([]);
   const viewRef = useRef<MapView | null>({ ...DEFAULT_MAP_VIEW });
   const [jumpView, setJumpView] = useState<MapView | null>(null);
@@ -73,6 +86,20 @@ function MapViewerPage() {
     isPublic: boolean;
   }>({ id: null, name: null, isMine: true, isPublic: false });
 
+  const track=useTrack();
+  const [dirty, setDirty] = useState(false);
+  const [fitLayer, setFitLayer] = useState<string | null>(null);
+  const mapGeneration = useRef(0);
+  const revision = useRef(0);
+  function changed() {
+    revision.current++;
+    setDirty(true);
+  }
+  function discard() {
+    return (!dirty && !drawMode) || window.confirm("Discard your unsaved map changes?");
+  }
+  useBlocker({ shouldBlockFn: () => (track.active || track.points.length>0) ? !window.confirm("Leave and lose the GPS track and unsaved changes?") : !discard(), enableBeforeUnload: dirty || !!drawMode || track.active || track.points.length>0 });
+
   function setMapParam(id: string | null) {
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("map", id);
@@ -81,36 +108,61 @@ function MapViewerPage() {
   }
 
   async function openMap(id: string) {
-    const loaded = await loadSession(id);
+    if (!discard()) return;
+    const request = ++revision.current;
+    const loaded = await loadSession(id).catch((err: unknown) => {
+      if (request === revision.current) setUploadError(err instanceof Error ? err.message : "Could not load map.");
+    });
+    if (request !== revision.current || loaded === undefined) return;
     if (!loaded) {
       setUploadError("That map couldn't be found, or it isn't shared.");
       return;
     }
+    mapGeneration.current++;
+    setDirty(false);
+    setEditing(null);
+    setDrawMode(null);
+    setFlyTo(null);
+    setFitLayer(null);
+    setUploadError(null);
     const st = loaded.state;
     setBasemapId(st.basemapId ?? DEFAULT_BASEMAP_ID);
     setOverlays(st.overlays ?? STARTER_LAYERS);
+    setBookmarks(st.bookmarks ?? []);
+    setTool(null);
     setDrawings(st.drawings ?? []);
-    if (st.view) setJumpView({ ...st.view });
+    setJumpView({ ...(st.view ?? DEFAULT_MAP_VIEW) });
     setSession({ id, name: loaded.name, isMine: loaded.isMine, isPublic: loaded.isPublic });
     setMapParam(id);
   }
 
   async function saveMap(asNew: boolean) {
-    const state: MapState = { basemapId, overlays, drawings, view: viewRef.current };
+    const state: MapState = { basemapId, overlays, drawings, bookmarks, view: viewRef.current };
     let name = session.name ?? "";
     if (asNew || !session.id) {
-      const entered = window.prompt("Name this map", name || "My map")?.trim();
+      const entered = await ask("Name this map", name || "My map", 120);
       if (!entered) throw new Error("Save cancelled");
       name = entered;
     }
+    if (!asNew && session.isPublic && !window.confirm("Update the public map? All layers, uploaded data, notes, bookmarks and the current view will be public.")) throw new Error("Save cancelled");
+    const request = revision.current;
     const id = await saveSession(asNew ? null : session.id, name, state);
+    if (request !== revision.current) return;
+    mapGeneration.current++;
+    setDirty(false);
     setSession((s) => ({ id, name, isMine: true, isPublic: asNew ? false : s.isPublic }));
     setMapParam(id);
   }
 
   async function shareMap() {
     if (!session.id) return;
-    await setSessionPublic(session.id, true);
+    if (!session.isPublic) {
+      if (dirty) throw new Error("Save your changes before sharing.");
+      if (!window.confirm("Make this map public? Anyone can read its saved layers, uploaded data, notes, bookmarks and map view.")) throw new Error("Sharing cancelled.");
+      const saved = await loadSession(session.id);
+      if (!saved?.isMine) throw new Error("Unable to verify saved map.");
+      await setSessionPublic(session.id, true);
+    }
     setSession((s) => ({ ...s, isPublic: true }));
     const url = `${window.location.origin}/?map=${session.id}`;
     try {
@@ -121,11 +173,20 @@ function MapViewerPage() {
   }
 
   function newMap() {
+    if (!discard()) return;
+    revision.current++;
+    mapGeneration.current++;
+    setDirty(false);
+    setFitLayer(null);
+    setEditing(null);
+    setDrawMode(null);
+    setUploadError(null);
     setBasemapId(DEFAULT_BASEMAP_ID);
     setFlyTo(null);
     setJumpView({ ...DEFAULT_MAP_VIEW });
     viewRef.current = { ...DEFAULT_MAP_VIEW };
     setOverlays(STARTER_LAYERS);
+    setBookmarks([]);
     setDrawings([]);
     setSession({ id: null, name: null, isMine: true, isPublic: false });
     setMapParam(null);
@@ -141,27 +202,25 @@ function MapViewerPage() {
   // Restore persisted uploads after hydration (storage read must not run during SSR).
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("map")) return;
-    const stored = loadStoredUploads();
-    if (stored.length === 0) return;
-    setOverlays((prev) => [
-      ...prev,
-      ...stored.map(
-        (u): OverlayLayer => ({
-          id: u.id,
-          name: u.name,
-          type: "geojson",
-          geojson: u.geojson,
-          visible: true,
-          opacity: 0.9,
-          color: u.color,
-        }),
-      ),
-    ]);
+    let active = true;
+    const generation = mapGeneration.current;
+    void loadUploads().then((uploads) => {
+      if (!active || generation !== mapGeneration.current || !uploads.length) return;
+      setOverlays((prev) => [
+        ...prev,
+        ...uploads.filter((u) => !prev.some((o) => o.id === u.id)).map(
+          (u): OverlayLayer => ({ ...u, type: "geojson", visible: true, opacity: 0.9 }),
+        ),
+      ]);
+    }).catch(() => {
+      if (active) setUploadError("Could not restore uploads from device storage.");
+    });
+    return () => { active = false; };
   }, []);
 
   // Datasets picked from the (database-backed) catalog page.
   const fetchCatalog = useServerFn(listCatalogDatasets);
-  const { data: catalog } = useQuery({
+  const { data: catalog, isError: catalogError, refetch: retryCatalog } = useQuery({
     queryKey: ["catalog-datasets"],
     queryFn: () => fetchCatalog(),
   });
@@ -182,16 +241,19 @@ function MapViewerPage() {
     const def = OSM_TILE_OVERLAYS.find((t) => t.id === id);
     if (!def) return "Unknown tile layer.";
     if (overlays.some((o) => o.id === def.id)) return "That layer is already added.";
+    changed();
     setOverlays((prev) => [...prev, tileOverlayToLayer(def)]);
     return null;
   }
 
   function patch(id: string, change: Partial<OverlayLayer>) {
+    changed();
     setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, ...change } : o)));
   }
 
   function changeBasemap(id: string) {
     if (typeof id !== "string" || !BASEMAPS.some((b) => b.id === id)) throw new Error("Unknown basemap; use an ID from read_map_view.");
+    changed();
     setBasemapId(id);
   }
 
@@ -222,28 +284,21 @@ function MapViewerPage() {
     execute: ({ id, visible }: { id: string; visible: boolean }) => runWebMCPTool("set_layer_visibility", () => { setLayerVisible(id, visible); return "Layer visibility updated."; }),
   });
 
-  function persistUploads(next: OverlayLayer[]) {
-    const uploads: StoredUpload[] = next
-      .filter((o) => !o.builtin && o.geojson)
-      .map((o) => ({ id: o.id, name: o.name, color: o.color, geojson: o.geojson! }));
-    saveStoredUploads(uploads);
+  function storageFailed() {
+    setUploadError("Device storage unavailable or full. Upload changes may be lost on reload. Save your map before leaving.");
   }
 
   function removeLayer(id: string) {
-    setOverlays((prev) => {
-      const next = prev.filter((o) => o.id !== id);
-      persistUploads(next);
-      saveCatalogSelection(
-        loadCatalogSelection().filter((catId) => catId !== id),
-      );
-      return next;
-    });
+    changed();
+    const next = overlays.filter((o) => o.id !== id);
+    setOverlays(next);
+    if (!session.id && overlays.some((o) => o.id === id && o.geojson)) void deleteUpload(id).catch(storageFailed);
+    if (!session.id) saveCatalogSelection(loadCatalogSelection().filter((catId) => catId !== id));
   }
-
 
   function addServiceLayer(url: string, wmsLayers: string): string | null {
     if (!url) return "Enter a service URL.";
-    if (!/^https?:\/\//i.test(url)) return "URL must start with http:// or https://";
+    if (!safeServiceUrl(url)) return "Use an HTTPS URL without credentials or access tokens.";
     const type = detectServiceType(url);
     if (!type)
       return "Unrecognized service. Use an ArcGIS FeatureServer/MapServer URL or a WMS endpoint.";
@@ -251,7 +306,7 @@ function MapViewerPage() {
     if (overlays.some((o) => o.url === url)) return "That layer is already added.";
     const id = `svc-${Date.now()}`;
     const name =
-      decodeURIComponent(url.split("/").filter(Boolean).slice(-2).join(" / ")).slice(0, 48) ||
+      new URL(url).pathname.split("/").filter(Boolean).slice(-2).join(" / ").slice(0, 48) ||
       "Service layer";
     const layer: OverlayLayer = {
       id,
@@ -263,15 +318,17 @@ function MapViewerPage() {
       color: UPLOAD_COLORS[overlays.length % UPLOAD_COLORS.length]!,
     };
     if (type === "wms") layer.wmsLayers = wmsLayers;
+    changed();
     setOverlays((prev) => [...prev, layer]);
     return null;
   }
 
   async function handleUpload(file: File) {
+    const request = revision.current;
     setUploading(true);
     setUploadError(null);
     try {
-      const geojson = await readDatasetFile(file);
+      const geojson = await importDeviceFile(file);
       const featureCount =
         geojson && geojson.type === "FeatureCollection" ? geojson.features.length : 1;
       if (featureCount === 0) throw new Error("No valid features found in that file.");
@@ -286,40 +343,12 @@ function MapViewerPage() {
         opacity: 0.9,
         color,
       };
-      setOverlays((prev) => {
-        const next = [...prev, layer];
-        persistUploads(next);
-        return next;
-      });
-      // Zoom to the uploaded data
-      const pts: [number, number][] = [];
-      const collect = (g: GeoJSON.Geometry) => {
-        if (g.type === "GeometryCollection") g.geometries.forEach(collect);
-        else if (g.type === "Point") pts.push(g.coordinates as [number, number]);
-        else if (g.type === "MultiPoint" || g.type === "LineString")
-          pts.push(...(g.coordinates as [number, number][]));
-        else if (g.type === "MultiLineString" || g.type === "Polygon")
-          pts.push(...(g.coordinates.flat() as [number, number][]));
-        else if (g.type === "MultiPolygon")
-          pts.push(...(g.coordinates.flat(2) as [number, number][]));
-      };
-      if (geojson.type === "FeatureCollection") {
-        for (const f of geojson.features) if (f.geometry) collect(f.geometry);
-      } else if (geojson.type === "Feature") {
-        if (geojson.geometry) collect(geojson.geometry);
-      } else {
-        collect(geojson as GeoJSON.Geometry);
-      }
-      if (pts.length > 0) {
-        const lngs = pts.map((p) => p[0]);
-        const lats = pts.map((p) => p[1]);
-        setFlyTo({
-          lat: (Math.min(...lats) + Math.max(...lats)) / 2,
-          lng: (Math.min(...lngs) + Math.max(...lngs)) / 2,
-          zoom: 8,
-          label: `${layer.name} (${featureCount} features)`,
-        });
-      }
+      if (request !== revision.current) throw new Error("Map changed during import. Please select the file again.");
+      changed();
+      setOverlays((prev) => [...prev, layer]);
+      if (!session.id) void storeUpload({ id, name: layer.name, color, geojson }).catch(storageFailed);
+      setFlyTo(null);
+      setFitLayer(id);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Could not parse that file.");
     } finally {
@@ -328,9 +357,22 @@ function MapViewerPage() {
   }
 
   return (
-    <div className="dark relative h-dvh w-full overflow-hidden bg-background">
+    <div className="map-page dark relative h-dvh w-full overflow-hidden bg-background">
+      {dialog}
+      {track.active && <button className="absolute top-20 left-1/2 z-[1300] -translate-x-1/2 rounded-lg bg-red-700 p-3 text-sm font-semibold text-white" onClick={track.stop}>Stop GPS · {track.points.length}</button>}
+      {tool && <GisTools field={{track,overlays,addImage:(layer)=>{
+        changed();setOverlays(prev=>[...prev,layer]);setTool(null);setFlyTo(null);
+        if(tool.view.zoom>9)setJumpView({...tool.view,zoom:9});
+      }}} tool={tool.name} view={tool.view} layer={overlays.find(o=>o.id===tool.layerId)}
+        bookmarks={bookmarks} update={items=>{changed();setBookmarks(items)}} drawings={drawings} close={()=>setTool(null)}
+        go={(v,marker)=>{
+          setTool(null);
+          if(marker) setFlyTo({...v,label:[v.lat.toFixed(6),v.lng.toFixed(6)].join(", ")});
+          else {setFlyTo(null); setJumpView({...v})}
+        }}
+        zoom={area=>{setTool(null);setFlyTo(null);setBounds(area)}}/>}
       {/* Map (browser-only) */}
-      <div className="absolute inset-0">
+      <div className="map-surface absolute inset-0">
         <ClientOnly
           fallback={
             <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
@@ -349,10 +391,23 @@ function MapViewerPage() {
               basemapId={basemapId}
               overlays={overlays}
               flyTo={flyTo}
+              track={track.points}
+              bounds={bounds}
+              fitLayer={fitLayer}
               drawMode={drawMode}
               drawings={drawings}
-              onDrawingAdd={(d) => setDrawings((prev) => [...prev, d])}
-              onDrawEnd={() => setDrawMode(null)}
+              editing={editing}
+              onEdit={(drawing) => {
+                setEditing(drawing);
+                setDrawMode(drawing.kind);
+              }}
+              onDrawingAdd={(d) => {
+                changed();
+                setDrawings((prev) => prev.some((item) => item.id === d.id)
+                  ? prev.map((item) => item.id === d.id ? d : item)
+                  : [...prev, d]);
+              }}
+              onDrawEnd={() => { setEditing(null); setDrawMode(null); }}
               onViewChange={(v) => (viewRef.current = v)}
               view={jumpView}
             />
@@ -360,6 +415,12 @@ function MapViewerPage() {
         </ClientOnly>
       </div>
 
+      {(uploadError || (catalogError && loadCatalogSelection().length > 0)) && (
+        <div role="alert" className="absolute left-2 bottom-16 z-[1250] max-w-[75vw] rounded bg-card p-3 text-sm text-foreground">
+          {uploadError ? <>{uploadError} <button className="underline" onClick={() => setUploadError(null)}>Dismiss</button></> :
+            <>Catalog unavailable. <button className="underline" onClick={() => void retryCatalog()}>Retry</button></>}
+        </div>
+      )}
       <ResponsiveMapControls
         open={menuOpen}
         onOpenChange={setMenuOpen}
@@ -378,6 +439,10 @@ function MapViewerPage() {
         </div>
 
         <SearchBox onPick={(r) => { setFlyTo({ ...r, zoom: 12 }); setMenuOpen(false); }} />
+        <div className="map-tool-panel layer-actions pointer-events-auto grid grid-cols-2 gap-1 rounded-xl border bg-card/95 p-1 text-xs">
+          {(["Coordinates","Bookmarks","Measurements","Export","Field tools"] as const).map(name=>
+            <button key={name} onClick={()=>openTool(name)}>{name}</button>)}
+        </div>
         <SessionControls
           currentId={session.id}
           currentName={session.name}
@@ -385,19 +450,34 @@ function MapViewerPage() {
           isPublic={session.isPublic}
           onSave={saveMap}
           onShare={shareMap}
+          onPrivate={async () => {
+            if (!session.id) return;
+            await setSessionPublic(session.id, false);
+            setSession((s) => s.id === session.id ? { ...s, isPublic: false } : s);
+          }}
+          onDeleted={() => {
+            setSession({ id: null, name: null, isPublic: false, isMine: true });
+            setMapParam(null);
+            changed();
+          }}
           onOpen={(id) => { void openMap(id); setMenuOpen(false); }}
           onNew={newMap}
         />
         <DrawToolbar
           mode={drawMode}
-          onMode={(mode) => { setDrawMode(mode); if (mode) setMenuOpen(false); }}
+          onMode={(mode) => { setEditing(null); setDrawMode(mode); if (mode) setMenuOpen(false); }}
           drawingCount={drawings.length}
-          onClear={() => setDrawings([])}
+          onClear={() => { if (window.confirm("Clear all drawings?")) { changed(); setEditing(null); setDrawMode(null); setDrawings([]); } }}
         />
       </header>}
 
       layers={<div className="flex min-w-0 flex-col items-stretch gap-2 sm:items-end">
         <LayerPanel
+          actions={{
+            move:(id,delta)=>{changed();setOverlays(prev=>reorder(prev,id,delta))},
+            style:patch,table:id=>openTool("Attributes",id),
+            toggleGroup:(name,visible)=>{changed();setOverlays(prev=>prev.map(o=>o.group===name?{...o,visible}:o))}
+          }}
           overlays={overlays}
           uploading={uploading}
           onToggle={(id) => {
@@ -406,15 +486,29 @@ function MapViewerPage() {
           }}
           onOpacity={(id, opacity) => patch(id, { opacity })}
           onRemove={removeLayer}
+          onAddArc={(choices) => {
+            const unique = Array.from(new Map(choices.map(c => [c.url, c])).values());
+            const additions = unique.map((choice, i): OverlayLayer => ({
+              ...choice, id: "svc-" + crypto.randomUUID(), visible: true, opacity: 0.85,
+              color: UPLOAD_COLORS[(overlays.length+i)%UPLOAD_COLORS.length]!,
+            }));
+            changed();
+            setOverlays(prev => [...prev, ...additions.filter(a => !prev.some(o => o.url === a.url))]);
+          }}
+          onFilter={(id, filter) => {
+            changed();
+            setOverlays(prev => prev.map(layer => {
+              if (layer.id !== id) return layer;
+              const next = {...layer};
+              if (filter) next.arcFilter = filter;
+              else delete next.arcFilter;
+              return next;
+            }));
+          }}
           onAddUrl={addServiceLayer}
           onAddTile={addTileOverlay}
           onUploadFile={handleUpload}
         />
-        {uploadError && (
-          <div className="pointer-events-auto max-w-80 rounded-lg border border-destructive/50 bg-card/95 px-3 py-2 text-xs text-destructive shadow-lg">
-            {uploadError}
-          </div>
-        )}
       </div>}
       basemap={<BasemapSwitcher value={basemapId} onChange={changeBasemap} />}
       />

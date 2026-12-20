@@ -24,3 +24,9 @@ test("formatting switches units", () => {
   expect(formatDistance(1500)).toBe("1.50 km");
   expect(formatArea(20000)).toBe("2.00 ha");
 });
+
+test("date line polygons use the short arc in either direction", () => {
+  const expected = polygonArea([[0, 179], [0, 181], [1, 181], [1, 179]]);
+  expect(polygonArea([[0, 179], [0, -179], [1, -179], [1, 179]])).toBeCloseTo(expected, 2);
+  expect(polygonArea([[1, 179], [1, -179], [0, -179], [0, 179]])).toBeCloseTo(expected, 2);
+});

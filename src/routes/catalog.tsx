@@ -1,3 +1,4 @@
+import { importDeviceFile } from "@/lib/device-import";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +22,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { AdminSetup, useAdminSetup } from "@/components/AdminSetup";
 import { Button } from "@/components/ui/button";
-import { DATASET_FILE_ACCEPT, datasetFileName, readDatasetFile } from "@/lib/dataset-file";
+import { DATASET_FILE_ACCEPT, datasetFileName } from "@/lib/dataset-file";
 import { removeCatalogFile, uploadCatalogFile } from "@/lib/catalog-files";
 import { loadCatalogSelection, saveCatalogSelection } from "@/lib/dataset-catalog";
 import {
@@ -103,6 +104,15 @@ function CatalogPage() {
   const [copied, setCopied] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
+  const [cleanupWarning, setCleanupWarning] = useState(false);
+  async function cleanFile(url?: string) {
+    if (!url) return;
+    try {
+      await removeCatalogFile(url);
+    } catch {
+      setCleanupWarning(true);
+    }
+  }
   const [formError, setFormError] = useState<string | null>(null);
   const [readingFile, setReadingFile] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -114,7 +124,7 @@ function CatalogPage() {
   const update = useServerFn(updateCatalogDataset);
   const remove = useServerFn(deleteCatalogDataset);
 
-  const { data: datasets = [], isLoading } = useQuery({
+  const { data: datasets = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["catalog-datasets"],
     queryFn: () => list(),
   });
@@ -193,11 +203,13 @@ function CatalogPage() {
           ? await update({ data: { ...payload, id: f.id } })
           : await create({ data: payload });
       } catch (error) {
-        if (uploadedUrl) await removeCatalogFile(uploadedUrl);
+        if (uploadedUrl) await cleanFile(uploadedUrl);
         throw error;
       }
     },
-    onSuccess: () => {
+    onSuccess: (saved, input) => {
+      const old = datasets.find((d) => d.id === input.id);
+      if (old && old.url !== saved.url) void cleanFile(old.url);
       queryClient.invalidateQueries({ queryKey: ["catalog-datasets"] });
       setForm(null);
       setFormError(null);
@@ -209,6 +221,7 @@ function CatalogPage() {
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => remove({ data: { id } }),
     onSuccess: (_d, id) => {
+      void cleanFile(datasets.find((d) => d.id === id)?.url);
       queryClient.invalidateQueries({ queryKey: ["catalog-datasets"] });
       setSelected((prev) => {
         const next = prev.filter((v) => v !== id);
@@ -257,7 +270,7 @@ function CatalogPage() {
     setReadingFile(true);
     setFormError(null);
     try {
-      const json = JSON.stringify(await readDatasetFile(file));
+      const json = await importDeviceFile(file, true);
       setForm((current) => current ? {
         ...current,
         source: "device",
@@ -503,6 +516,8 @@ function CatalogPage() {
           </div>
         )}
 
+        {cleanupWarning && <p role="alert">File cleanup could not be verified. Check catalog storage before retrying.</p>}
+        {deleteMutation.isError && <p role="alert">Could not delete the dataset. Please try again.</p>}
         {isLoading && (
           <p className="mt-8 flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading catalog…
@@ -589,7 +604,7 @@ function CatalogPage() {
                       </Button>
                       <Button variant="ghost" size="sm"
                         type="button"
-                        onClick={() => deleteMutation.mutate(d.id)}
+                        onClick={() => { if (window.confirm("Delete this dataset from the public catalog?")) deleteMutation.mutate(d.id); }}
                         aria-label={`Delete ${d.name}`}
                         className="inline-flex items-center justify-center rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:text-destructive"
                       >
@@ -603,7 +618,8 @@ function CatalogPage() {
           })}
         </ul>
 
-        {!isLoading && results.length === 0 && (
+        {isError && <div role="alert">Catalog unavailable. <button className="underline" onClick={() => void refetch()}>Retry</button></div>}
+        {!isError && !isLoading && results.length === 0 && (
           <p className="mt-8 text-center text-sm text-muted-foreground">
             No datasets match your filters.
           </p>

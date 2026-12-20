@@ -55,6 +55,10 @@ export const BASEMAPS: BasemapDef[] = [
 export type OverlayType = "esri-feature" | "esri-dynamic" | "wms" | "geojson" | "tile";
 
 export interface OverlayLayer {
+  group?: string;
+  weight?: number;
+  radius?: number;
+  arcFilter?: import("./arcgis").ArcFilter;
   id: string;
   name: string;
   type: OverlayType;
@@ -197,34 +201,11 @@ export const STARTER_LAYERS: OverlayLayer[] = [
   },
 ];
 
-const STORAGE_KEY = "gis-viewer-uploads-v1";
-
 export interface StoredUpload {
   id: string;
   name: string;
   color: string;
   geojson: GeoJSON.GeoJSON;
-}
-
-export function loadStoredUploads(): StoredUpload[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveStoredUploads(uploads: StoredUpload[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(uploads));
-  } catch {
-    // storage full — ignore, layer still works for the session
-  }
 }
 
 /** Detect layer type from a pasted service URL. */

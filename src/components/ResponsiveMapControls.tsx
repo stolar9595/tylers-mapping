@@ -4,7 +4,7 @@ import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetOverlay, SheetPortal, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-const compactQuery = "(max-width: 767px), (max-width: 1023px) and (orientation: portrait)";
+const compactQuery = "(max-width: 767px), (max-width: 1023px) and (orientation: portrait), (max-width: 1023px) and (max-height: 500px)";
 function subscribe(callback: () => void) {
   const media = window.matchMedia(compactQuery);
   media.addEventListener("change", callback);

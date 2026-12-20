@@ -2,6 +2,9 @@ declare module "esri-leaflet" {
   import type * as L from "leaflet";
 
   export interface FeatureLayerOptions {
+    where?: string;
+    attribution?: string;
+    pane?: string;
     url: string;
     opacity?: number;
     style?: (feature?: unknown) => L.PathOptions;
@@ -14,6 +17,10 @@ declare module "esri-leaflet" {
 
   export function featureLayer(options: FeatureLayerOptions): FeatureLayer;
   export function dynamicMapLayer(options: {
+    layers?: number[];
+    layerDefs?: Record<number, string>;
+    attribution?: string;
+    pane?: string;
     url: string;
     opacity?: number;
     f?: string;

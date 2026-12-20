@@ -1,3 +1,6 @@
+import { servicePath, whereClause } from "@/lib/arcgis";
+import { useMapPrompt } from "./useMapPrompt";
+import { clusterPoints } from "./point-clusters";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LocateFixed, LoaderCircle } from "lucide-react";
@@ -34,10 +37,15 @@ export interface FlyToTarget {
 }
 
 interface Props {
+  track: LatLng[];
   basemapId: string;
   overlays: OverlayLayer[];
+  fitLayer: string | null;
+  bounds: import("@/lib/gis").Bounds | null;
   flyTo: FlyToTarget | null;
   drawMode?: DrawMode;
+  editing: Drawing | null;
+  onEdit: (drawing: Drawing) => void;
   drawings?: Drawing[];
   onDrawingAdd?: (d: Drawing) => void;
   onDrawEnd?: () => void;
@@ -67,26 +75,49 @@ function propsPopup(properties: Record<string, unknown> | null | undefined): str
   return `<div style="max-height:220px;overflow:auto;font-size:12px"><table>${rows}</table></div>`;
 }
 
-function buildOverlay(def: OverlayLayer): L.Layer | null {
+function setLayerOpacity(layer: L.Layer, opacity: number) {
+  if ("setOpacity" in layer && typeof layer.setOpacity === "function") {
+    layer.setOpacity(opacity);
+  } else if ("setStyle" in layer && typeof layer.setStyle === "function") {
+    layer.setStyle((feature?: GeoJSON.Feature) => ({
+      opacity,
+      fillOpacity: opacity * (feature?.geometry?.type.endsWith("Point") ? 0.75 : 0.25),
+    }));
+  }
+}
+
+function sameSource(a: OverlayLayer, b: OverlayLayer) {
+  return a.type === b.type && a.url === b.url && a.geojson === b.geojson &&
+    a.weight === b.weight && a.radius === b.radius && a.color === b.color && a.wmsLayers === b.wmsLayers && a.maxZoom === b.maxZoom &&
+    a.attribution === b.attribution && a.arcFilter === b.arcFilter;
+}
+
+function buildOverlay(map: L.Map, pane: string, def: OverlayLayer, failed: () => void, signal: AbortSignal): L.Layer | null {
   switch (def.type) {
     case "esri-feature": {
       if (!def.url) return null;
       const layer = esri.featureLayer({
+        pane,
+        where: def.arcFilter ? whereClause(def.arcFilter) : "1=1",
+        attribution: escapeHtml(new URL(def.url).hostname),
         url: def.url,
         opacity: def.opacity,
         style: () => ({
+          opacity: def.opacity,
           color: def.color,
-          weight: 1.5,
+          weight: def.weight ?? 1.5,
           fillColor: def.color,
           fillOpacity: 0.25 * def.opacity,
         }),
         pointToLayer: (_f, latlng) =>
           L.circleMarker(latlng, {
-            radius: 5,
+            pane,
+            radius: def.radius ?? 5,
+            opacity: def.opacity,
             color: def.color,
-            weight: 1.5,
+            weight: def.weight ?? 1.5,
             fillColor: def.color,
-            fillOpacity: 0.7,
+            fillOpacity: 0.75 * def.opacity,
           }),
       });
       layer.bindPopup((l) => {
@@ -98,11 +129,20 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
     }
     case "esri-dynamic": {
       if (!def.url) return null;
-      return esri.dynamicMapLayer({ url: def.url, opacity: def.opacity, f: "image" });
+      const path = servicePath(def.url);
+      const id = path?.id;
+      return esri.dynamicMapLayer({
+        pane,
+        url: path?.root ?? def.url, opacity: def.opacity, f: "image",
+        attribution: escapeHtml(new URL(def.url).hostname),
+        ...(id != null ? {layers: [id]} : {}),
+        ...(id != null && def.arcFilter ? {layerDefs: {[id]: whereClause(def.arcFilter)}} : {}),
+      });
     }
     case "tile": {
       if (!def.url) return null;
       return L.tileLayer(def.url, {
+        pane,
         opacity: def.opacity,
         maxZoom: def.maxZoom ?? 19,
         ...(def.attribution ? { attribution: def.attribution } : {}),
@@ -111,6 +151,7 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
     case "wms": {
       if (!def.url || !def.wmsLayers) return null;
       return L.tileLayer.wms(def.url, {
+        pane,
         layers: def.wmsLayers,
         format: "image/png",
         transparent: true,
@@ -120,85 +161,98 @@ function buildOverlay(def: OverlayLayer): L.Layer | null {
 
     case "geojson": {
       if (!def.geojson && !def.url) return null;
+      if (def.geojson) {
+        const clusters = clusterPoints(map, def.geojson, def.color, def.opacity, propsPopup, pane, def.radius, def.weight);
+        if (clusters) return clusters;
+      }
+      // Dense local vectors use a dedicated canvas. Small datasets use SVG so
+      // transparent areas remain clickable through to the layers underneath.
+      const data = def.geojson;
+      const geometry = data?.type === "Feature" ? data.geometry : data;
+      const dense = (data?.type === "FeatureCollection" && data.features.length >= 1000) ||
+        (geometry?.type === "LineString" && geometry.coordinates.length >= 5000) ||
+        (geometry?.type === "Polygon" && (geometry.coordinates[0]?.length ?? 0) >= 5000);
+      const renderer = dense ? L.canvas({ pane }) : null;
+      if (renderer) signal.addEventListener("abort", () => renderer.remove(), { once: true });
       const layer = L.geoJSON(def.geojson ?? undefined, {
+        pane,
+        ...(renderer ? { renderer } : {}),
         style: () => ({
           opacity: def.opacity,
           color: def.color,
-          weight: 2,
+          weight: def.weight ?? 2,
           fillColor: def.color,
           fillOpacity: 0.25 * def.opacity,
         }),
         pointToLayer: (_f, latlng) =>
           L.circleMarker(latlng, {
-            radius: 5,
+            pane,
+            ...(renderer ? { renderer } : {}),
+            radius: def.radius ?? 5,
+            opacity: def.opacity,
             color: def.color,
-            weight: 1.5,
+            weight: def.weight ?? 1.5,
             fillColor: def.color,
             fillOpacity: 0.75 * def.opacity,
           }),
         onEachFeature: (feature, layer) => {
-          const props = (feature as GeoJSON.Feature).properties;
-          layer.bindPopup(propsPopup(props as Record<string, unknown> | null));
+          layer.bindPopup(() => propsPopup(feature.properties));
         },
       });
       // URL-based GeoJSON (live feeds, hosted files): fetch, then populate.
       if (!def.geojson && def.url) {
-        fetchMapGeoJSON(def.url)
+        fetchMapGeoJSON(def.url, signal)
           .then((data: GeoJSON.GeoJSON) => {
+            if (signal.aborted) return;
             // Add feature-by-feature so one malformed geometry can't break the layer.
             if (data.type === "FeatureCollection") {
               for (const f of data.features) {
                 try {
                   layer.addData(f);
                 } catch {
-                  /* skip malformed feature */
+                  failed();
                 }
               }
             } else {
               layer.addData(data);
             }
           })
-          .catch((err) => console.error(`Failed to load GeoJSON layer ${def.name}:`, err));
+          .catch(() => { if (!signal.aborted) failed(); });
       }
       return layer;
     }
   }
 }
 
-/** Stable signature so we only rebuild layers when the definition actually changes. */
-function overlaySignature(o: OverlayLayer): string {
-  return [
-    o.id,
-    o.type,
-    o.url ?? "",
-    o.wmsLayers ?? "",
-    o.visible,
-    o.opacity,
-    o.color,
-    o.geojson ? `g:${JSON.stringify(o.geojson).length}` : "",
-  ].join("|");
-}
-
 export default function LeafletMap({
+  track,
   basemapId,
   overlays,
+  fitLayer,
+  bounds,
   flyTo,
   drawMode = null,
   drawings = [],
+  editing,
+  onEdit,
   onDrawingAdd,
   onDrawEnd,
   onViewChange,
   view,
 }: Props) {
+  const { ask, dialog } = useMapPrompt();
   const drawingsGroupRef = useRef<L.LayerGroup | null>(null);
   const draftLayerRef = useRef<L.Layer | null>(null);
   const [draft, setDraft] = useState<LatLng[]>([]);
-  const cbRef = useRef({ onDrawingAdd, onDrawEnd, onViewChange, drawMode });
-  cbRef.current = { onDrawingAdd, onDrawEnd, onViewChange, drawMode };
+  const cbRef = useRef({ onDrawingAdd, onDrawEnd, onViewChange, drawMode, onEdit });
+  cbRef.current = { onDrawingAdd, onDrawEnd, onViewChange, drawMode, onEdit };
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const basemapRef = useRef<L.TileLayer | null>(null);
-  const overlayRefs = useRef<Map<string, { sig: string; layer: L.Layer }>>(new Map());
+  const [limited, setLimited] = useState<OverlayLayer | null>(null);
+  const [failure, setFailure] = useState<OverlayLayer | null>(null);
+  const [retry, setRetry] = useState(0);
+  const overlayRefs = useRef<Map<string, { def: OverlayLayer; layer: L.Layer; pane: string; controller: AbortController }>>(new Map());
   const markerRef = useRef<L.Marker | null>(null);
   const locationMarkerRef = useRef<L.Marker | null>(null);
   const [locationControl, setLocationControl] = useState<HTMLElement | null>(null);
@@ -213,8 +267,12 @@ export default function LeafletMap({
       center: [DEFAULT_MAP_VIEW.lat, DEFAULT_MAP_VIEW.lng],
       zoom: DEFAULT_MAP_VIEW.zoom,
       zoomControl: false,
+      // SVG lets pointer events reach paths underneath other transparent panes.
+      preferCanvas: false,
       worldCopyJump: true,
     });
+    const stack = map.createPane("datasets");
+    stack.style.zIndex = "350";
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
     const location = new L.Control({ position: "bottomright" });
@@ -226,7 +284,11 @@ export default function LeafletMap({
       return host;
     };
     location.addTo(map);
+    let lastMove = -Infinity;
     map.on("mousemove", (e: L.LeafletMouseEvent) => {
+      const now = performance.now();
+      if (now - lastMove < 50) return;
+      lastMove = now;
       setCoords({ lat: e.latlng.lat, lng: e.latlng.lng, zoom: map.getZoom() });
     });
     map.on("zoomend", () => {
@@ -242,9 +304,10 @@ export default function LeafletMap({
       if (!mode) return;
       const pt: LatLng = [e.latlng.lat, e.latlng.lng];
       if (mode === "note") {
-        const label = window.prompt("Annotation text")?.trim();
-        if (label) cbRef.current.onDrawingAdd?.({ id: `drw-${Date.now()}`, kind: "note", points: [pt], label });
-        cbRef.current.onDrawEnd?.();
+        void ask("Annotation text", "", 4096).then((label) => {
+          if (label) cbRef.current.onDrawingAdd?.({ id: `drw-${Date.now()}`, kind: "note", points: [pt], label });
+          cbRef.current.onDrawEnd?.();
+        });
         return;
       }
       setDraft((prev) => [...prev, pt]);
@@ -252,11 +315,14 @@ export default function LeafletMap({
     drawingsGroupRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
     cbRef.current.onViewChange?.({ ...DEFAULT_MAP_VIEW });
+    const activeLayers = overlayRefs.current;
     return () => {
+      for (const entry of activeLayers.values()) entry.controller.abort();
+      activeLayers.clear();
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [ask]);
 
   function locateUser() {
     const map = mapRef.current;
@@ -291,6 +357,14 @@ export default function LeafletMap({
     );
   }
 
+  useEffect(()=>{
+    const map=mapRef.current;
+    const last=track.at(-1);
+    if(!map||!last)return;
+    const group=L.layerGroup([L.polyline(track,{color:"#ef4444",weight:4}),L.circleMarker(last,{radius:6,color:"white",fillColor:"#ef4444",fillOpacity:1})]).addTo(map);
+    return ()=>{group.remove()};
+  },[track]);
+
   // Basemap sync
   useEffect(() => {
     const map = mapRef.current;
@@ -314,36 +388,91 @@ export default function LeafletMap({
     const seen = new Set<string>();
     for (const def of overlays) {
       seen.add(def.id);
-      const sig = overlaySignature(def);
+
       const existing = overlayRefs.current.get(def.id);
-      if (existing && existing.sig === sig) continue;
+      if (existing?.def === def) continue;
+      if (existing && def.visible && sameSource(existing.def, def)) {
+        if (failure === existing.def) setFailure(def);
+        existing.def = def;
+        setLayerOpacity(existing.layer, def.opacity);
+        continue;
+      }
       if (existing) {
+        existing.controller.abort();
         map.removeLayer(existing.layer);
         overlayRefs.current.delete(def.id);
       }
       if (!def.visible) continue;
-      const layer = buildOverlay(def);
+      const controller = new AbortController();
+      const failed = () => {
+        const active = overlayRefs.current.get(def.id);
+        if (active?.controller === controller) setFailure(active.def);
+      };
+      // Reuse pane slots across toggles and changes of project.
+      const used = new Set(Array.from(overlayRefs.current.values(), entry => entry.pane));
+      let slot = 0;
+      while (used.has("dataset" + slot)) slot++;
+      const pane = "dataset" + slot;
+      if (!map.getPane(pane)) map.createPane(pane, map.getPane("datasets"));
+      const layer = buildOverlay(map, pane, def, failed, controller.signal);
       if (!layer) continue;
-      layer.addTo(map);
-      overlayRefs.current.set(def.id, { sig, layer });
+      overlayRefs.current.set(def.id, { def, layer, pane, controller });
+      if (layer instanceof L.GeoJSON) {
+        layer.on("layeradd", ({ layer: child }) => {
+          const current = overlayRefs.current.get(def.id);
+          if (current && current.def.opacity !== def.opacity && child instanceof L.Path) {
+            const opacity = current.def.opacity;
+            child.setStyle({ opacity, fillOpacity: opacity * (child instanceof L.CircleMarker ? 0.75 : 0.25) });
+          }
+        });
+      }
+      layer.on("requesterror tileerror error", failed);
+      layer.on("drawlimitexceeded", () => {
+        const current = overlayRefs.current.get(def.id);
+        if (current?.controller === controller) setLimited(current.def);
+      });
+      try {
+        layer.addTo(map);
+      } catch {
+        failed();
+      }
     }
     for (const [id, entry] of overlayRefs.current) {
       if (!seen.has(id)) {
+        entry.controller.abort();
         map.removeLayer(entry.layer);
         overlayRefs.current.delete(id);
       }
     }
-  }, [overlays]);
+    // List order is top first, while saved overlay order is bottom first.
+    overlays.forEach((def, index) => {
+      const entry = overlayRefs.current.get(def.id);
+      const pane = entry && map.getPane(entry.pane);
+      if (pane) pane.style.zIndex = String(index);
+    });
+  }, [overlays, retry, failure]);
+
+  useEffect(() => {
+    if (bounds) mapRef.current?.fitBounds(bounds, { padding: [40, 40], maxZoom: 16 });
+  }, [bounds]);
+
+  useEffect(() => {
+    if (!fitLayer) return;
+    const layer = overlayRefs.current.get(fitLayer)?.layer;
+    if (layer instanceof L.FeatureGroup && layer.getBounds().isValid()) {
+      mapRef.current?.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 16 });
+    }
+  }, [fitLayer]);
 
   // Drawing mode: crosshair cursor, no double-click zoom, reset draft
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    setDraft([]);
+    setDraft(editing?.points ?? []);
     map.getContainer().style.cursor = drawMode ? "crosshair" : "";
     if (drawMode) map.doubleClickZoom.disable();
     else map.doubleClickZoom.enable();
-  }, [drawMode]);
+  }, [drawMode, editing]);
 
   // Draft preview
   useEffect(() => {
@@ -355,7 +484,19 @@ export default function LeafletMap({
     const style = { color: "#facc15", weight: 2.5, dashArray: "6 4", fillOpacity: 0.15 };
     const layer =
       drawMode === "area" && draft.length >= 3 ? L.polygon(draft, style) : L.polyline(draft, style);
-    draftLayerRef.current = layer.addTo(map);
+    const preview = L.layerGroup([layer]).addTo(map);
+    draftLayerRef.current = preview;
+    draft.forEach((point, index) => {
+      const marker = L.marker(point, {
+        draggable: true,
+        title: `Drag vertex ${index + 1}`,
+        icon: L.divIcon({ className: "map-vertex", iconSize: [36, 36] }),
+      }).addTo(preview);
+      marker.on("dragend", () => {
+        const { lat, lng } = marker.getLatLng();
+        setDraft((points) => points.map((p, i): LatLng => i === index ? [lat, lng] : p));
+      });
+    });
   }, [draft, drawMode]);
 
   // Saved drawings
@@ -364,6 +505,7 @@ export default function LeafletMap({
     if (!group) return;
     group.clearLayers();
     for (const d of drawings) {
+      if (editing?.id === d.id) continue;
       const style = { color: "#facc15", weight: 2.5, fillOpacity: 0.2 };
       const layer =
         d.kind === "note"
@@ -372,9 +514,21 @@ export default function LeafletMap({
             ? L.polygon(d.points, style)
             : L.polyline(d.points, style);
       layer.bindTooltip(escapeHtml(drawingSummary(d)), { permanent: true, direction: "top", className: "font-semibold" });
+      if (!drawMode) {
+        layer.on("click", (event) => {
+          L.DomEvent.stopPropagation(event);
+          if (d.kind === "note") {
+            void ask("Edit annotation", d.label ?? "", 4096).then((label) => {
+              if (label) cbRef.current.onDrawingAdd?.({ ...d, label });
+            });
+          } else {
+            cbRef.current.onEdit(d);
+          }
+        });
+      }
       group.addLayer(layer);
     }
-  }, [drawings]);
+  }, [drawings, drawMode, editing, ask]);
 
   // Jump to a saved view
   useEffect(() => {
@@ -384,7 +538,7 @@ export default function LeafletMap({
   function finishDraft() {
     const min = drawMode === "area" ? 3 : 2;
     if (drawMode && drawMode !== "note" && draft.length >= min) {
-      onDrawingAdd?.({ id: `drw-${Date.now()}`, kind: drawMode, points: draft });
+      onDrawingAdd?.({ id: editing?.id ?? `drw-${Date.now()}`, kind: drawMode, points: draft });
     }
     setDraft([]);
     onDrawEnd?.();
@@ -396,9 +550,11 @@ export default function LeafletMap({
   // Fly-to + marker
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !flyTo) return;
+    if (!map) return;
+    markerRef.current?.remove();
+    if (!flyTo) return;
     map.flyTo([flyTo.lat, flyTo.lng], flyTo.zoom, { duration: 1.2 });
-    if (markerRef.current) map.removeLayer(markerRef.current);
+
     markerRef.current = L.marker([flyTo.lat, flyTo.lng])
       .addTo(map)
       .bindPopup(escapeHtml(flyTo.label))
@@ -407,6 +563,7 @@ export default function LeafletMap({
 
   return (
     <div className="relative h-full w-full">
+      {dialog}
       <div ref={containerRef} className="h-full w-full" />
       {locationControl && createPortal(
         <Button
@@ -424,14 +581,33 @@ export default function LeafletMap({
         locationControl,
       )}
       <span role="status" className="sr-only">{locating ? "Finding your location…" : ""}</span>
+      {limited && overlays.includes(limited) && (
+        <div role="status" className="absolute bottom-10 left-2 z-[1100] max-w-[70vw] rounded bg-card p-2 text-xs text-foreground">
+          {limited.name} reached its feature limit. Zoom in or apply a filter.{" "}
+          <button className="underline" onClick={() => setLimited(null)}>Dismiss</button>
+        </div>
+      )}
+      {failure && overlays.includes(failure) && (
+        <div role="alert" className="absolute left-2 bottom-28 z-[1100] max-w-[70vw] rounded bg-card p-2 text-xs text-foreground">
+          Could not fully load {failure.name}.{" "}
+          <button className="underline" onClick={() => {
+            overlayRefs.current.get(failure.id)?.controller.abort();
+            overlayRefs.current.get(failure.id)?.layer.remove();
+            overlayRefs.current.delete(failure.id);
+            setFailure(null);
+            setRetry((count) => count + 1);
+          }}>Retry</button>{" "}
+          <button className="underline" onClick={() => setFailure(null)}>Dismiss</button>
+        </div>
+      )}
       {locationError && (
         <div role="alert" className="absolute bottom-32 right-14 z-[1000] max-w-[min(20rem,calc(100%-4rem))] rounded-md border border-border bg-card px-3 py-2 text-sm text-card-foreground shadow-sm">
           {locationError}
         </div>
       )}
       {drawMode && (
-        <div className="absolute bottom-24 left-1/2 z-[1200] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
-          <span className="text-muted-foreground">
+        <div className="absolute bottom-12 left-1/2 z-[1200] flex w-[min(230px,calc(100%-7rem))] flex-wrap justify-center sm:w-max -translate-x-1/2 items-center gap-2 rounded-lg border border-border bg-card/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
+          <span className="text-muted-foreground text-center basis-full sm:basis-auto">
             {drawMode === "note"
               ? "Tap the map to place a note"
               : draft.length === 0
@@ -441,8 +617,19 @@ export default function LeafletMap({
           {drawMode !== "note" && (
             <button
               type="button"
+              className="min-h-11 min-w-11 rounded-md border border-border disabled:opacity-50"
+              disabled={!draft.length}
+              onClick={() => setDraft((points) => points.slice(0, -1))}
+            >
+              Undo
+            </button>
+          )}
+          {drawMode !== "note" && (
+            <button
+              type="button"
+              disabled={draft.length < (drawMode === "area" ? 3 : 2)}
               onClick={finishDraft}
-              className="rounded-md bg-primary px-2 py-1 font-semibold text-primary-foreground"
+              className="min-h-11 rounded-md disabled:opacity-50 bg-primary px-2 py-1 font-semibold text-primary-foreground"
             >
               Finish
             </button>
@@ -453,7 +640,7 @@ export default function LeafletMap({
               setDraft([]);
               onDrawEnd?.();
             }}
-            className="rounded-md border border-border px-2 py-1"
+            className="min-h-11 rounded-md border border-border px-2 py-1"
           >
             Cancel
           </button>

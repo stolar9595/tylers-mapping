@@ -20,7 +20,7 @@ const feature = z.object({
   properties: z.record(z.string(), z.unknown()).nullable().optional(),
   id: z.union([z.string(), z.number()]).optional(),
 });
-const dataset = z.union([
+export const dataset = z.union([
   feature,
   z.object({ type: z.literal("FeatureCollection"), features: z.array(feature).min(1) }),
   geometry,

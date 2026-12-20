@@ -46,6 +46,9 @@ export function DrawToolbar({
           <Trash2 className="h-3.5 w-3.5" /> Clear
         </Button>
       )}
+      {drawingCount > 0 && !mode && (
+        <p className="basis-full px-2 pb-1 text-xs text-muted-foreground">Tap a drawing to edit it. Drag points to move them.</p>
+      )}
     </div>
   );
 }
@@ -58,6 +61,8 @@ export function SessionControls({
   onSave,
   onShare,
   onOpen,
+  onPrivate,
+  onDeleted,
   onNew,
 }: {
   currentId: string | null;
@@ -67,6 +72,8 @@ export function SessionControls({
   onSave: (asNew: boolean) => Promise<void>;
   onShare: () => Promise<void>;
   onOpen: (id: string) => void;
+  onPrivate: () => Promise<void>;
+  onDeleted: () => void;
   onNew: () => void;
 }) {
   const [signedIn, setSignedIn] = useState(false);
@@ -126,6 +133,9 @@ export function SessionControls({
         <Button variant="ghost" size="sm" type="button" disabled={busy} className={btn} onClick={() => run(() => onSave(!isMine || !currentId), "Map saved")}>
           <Save className="h-3.5 w-3.5" /> {currentId && isMine ? "Save" : "Save map"}
         </Button>
+        {currentId && isMine && isPublic && (
+          <Button size="sm" disabled={busy} onClick={() => run(onPrivate, "Map is private")}>Make private</Button>
+        )}
         {currentId && isMine && (
           <Button variant="ghost" size="sm" type="button" disabled={busy} className={btn} onClick={() => run(onShare, "Share link copied")}>
             {isPublic ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />} Share link
@@ -143,7 +153,7 @@ export function SessionControls({
           <FolderOpen className="h-3.5 w-3.5" /> My maps
         </Button>
         {currentId && (
-          <Button variant="ghost" size="sm" type="button" className={btn} onClick={onNew}>
+          <Button variant="ghost" size="sm" type="button" className={btn} disabled={busy} onClick={onNew}>
             New
           </Button>
         )}
@@ -158,6 +168,7 @@ export function SessionControls({
                 type="button"
                 className="truncate rounded px-1 py-1 text-left hover:bg-accent"
                 onClick={() => {
+                  if (busy) return;
                   onOpen(m.id);
                   setListOpen(false);
                 }}
@@ -169,7 +180,13 @@ export function SessionControls({
                 type="button"
                 aria-label={`Delete ${m.name}`}
                 className="rounded p-1 text-muted-foreground hover:text-destructive"
-                onClick={() => run(() => deleteSession(m.id), "Map deleted")}
+                disabled={busy}
+                onClick={() => {
+                  if (window.confirm("Delete this saved map?")) void run(async () => {
+                    await deleteSession(m.id);
+                    if (m.id === currentId) onDeleted();
+                  }, "Map deleted");
+                }}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>

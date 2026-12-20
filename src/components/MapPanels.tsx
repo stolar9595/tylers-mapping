@@ -1,3 +1,6 @@
+import { LayerActions, type LayerActionsProps } from "./LayerActions";
+import { ArcPicker, ArcTools, ArcSearch } from "./ArcGIS";
+import { itemId, type ArcChoice, type ArcFilter } from "@/lib/arcgis";
 import { useRef, useState } from "react";
 import {
   Eye,
@@ -41,21 +44,34 @@ export function SearchBox({
   const [busy, setBusy] = useState(false);
   const [area, setArea] = useState<SearchArea>("canada");
 
+  const [searchMessage, setSearchMessage] = useState("");
+  const searchRequest = useRef<AbortController | null>(null);
+
   async function runSearch(e?: React.FormEvent) {
     e?.preventDefault();
     const query = q.trim();
     if (!query) return;
+    searchRequest.current?.abort();
+    const request = new AbortController();
+    searchRequest.current = request;
+    setSearchMessage("");
+    setResults([]);
     setBusy(true);
     try {
       const res = await fetch(
         placeSearchUrl(query, area),
-        { headers: { Accept: "application/json" } },
+        { signal: request.signal, headers: { Accept: "application/json" } },
       );
-      setResults((await res.json()) as SearchResult[]);
+      if (!res.ok) throw new Error();
+      const matches = await res.json();
+      if (!Array.isArray(matches)) throw new Error();
+      if (request.signal.aborted) return;
+      setResults(matches);
+      if (!matches.length) setSearchMessage("No matching places.");
     } catch {
-      setResults([]);
+      if (!request.signal.aborted) setSearchMessage("Place search unavailable. Try again.");
     } finally {
-      setBusy(false);
+      if (!request.signal.aborted) setBusy(false);
     }
   }
 
@@ -85,6 +101,7 @@ export function SearchBox({
           </Button>
         )}
       </form>
+      {searchMessage && <p role="status" className="px-3 pb-2 text-xs">{searchMessage}</p>}
       <div className="flex items-center gap-2 border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
         <label htmlFor="map-search-area">Search area</label>
         <select id="map-search-area" value={area} onChange={(e) => { setArea(e.target.value === "world" ? "world" : "canada"); setResults([]); }} className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-foreground">
@@ -119,6 +136,9 @@ export function LayerPanel({
   onToggle,
   onOpacity,
   onRemove,
+  actions,
+  onAddArc,
+  onFilter,
   onAddUrl,
   onAddTile,
   onUploadFile,
@@ -128,6 +148,9 @@ export function LayerPanel({
   onToggle: (id: string) => void;
   onOpacity: (id: string, opacity: number) => void;
   onRemove: (id: string) => void;
+  actions: LayerActionsProps;
+  onAddArc: (choices: ArcChoice[]) => void;
+  onFilter: (id: string, filter: ArcFilter | null) => void;
   onAddUrl: (url: string, wmsLayers: string) => string | null;
   onAddTile: (id: string) => string | null;
   onUploadFile: (file: File) => void;
@@ -135,6 +158,8 @@ export function LayerPanel({
 }) {
   const [open, setOpen] = useState(true);
   const [url, setUrl] = useState("");
+  const source = url.trim();
+  const arc = !!itemId(source) || detectServiceType(source)?.startsWith("esri-");
   const [wmsLayers, setWmsLayers] = useState("");
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -157,7 +182,7 @@ export function LayerPanel({
       {open && (
         <div className="overflow-auto border-t border-border">
           <ul className="divide-y divide-border">
-            {overlays.map((o) => (
+            {[...overlays].reverse().map((o) => (
               <li key={o.id} className="px-3 py-2">
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="sm"
@@ -198,6 +223,8 @@ export function LayerPanel({
                     aria-label="Opacity"
                   />
                 )}
+                <LayerActions layer={o} overlays={overlays} actions={actions}/>
+                {o.type.startsWith("esri-") && <ArcTools key={o.url} layer={o} change={filter=>onFilter(o.id,filter)}/>}
               </li>
             ))}
           </ul>
@@ -232,15 +259,17 @@ export function LayerPanel({
 
           <div className="space-y-2 border-t border-border px-3 py-2.5">
             <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-              Add from ArcGIS / WMS URL
+              ArcGIS service, item or WMS
             </p>
+            {!source && <ArcSearch choose={(id) => { setUrl(id); setError(null); }} />}
             <input
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://…/FeatureServer/0"
+              onChange={(e) => {setUrl(e.target.value);setError(null)}}
+              aria-label="Service URL or ArcGIS item ID"
+              placeholder="Service URL or ArcGIS item ID"
               className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
             />
-            {url.toLowerCase().includes("wms") && (
+            {!arc && url.toLowerCase().includes("wms") && (
               <input
                 value={wmsLayers}
                 onChange={(e) => setWmsLayers(e.target.value)}
@@ -248,9 +277,10 @@ export function LayerPanel({
                 className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus:border-ring"
               />
             )}
+            {arc && <ArcPicker key={source} source={source} overlays={overlays} add={choices=>{onAddArc(choices);setUrl("");}}/>}
             {error && <p className="text-xs text-destructive">{error}</p>}
             <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
-              <Button variant="ghost" size="sm"
+              {!arc && <Button variant="ghost" size="sm"
                 type="button"
                 onClick={() => {
                   const err = onAddUrl(url.trim(), wmsLayers.trim());
@@ -263,7 +293,7 @@ export function LayerPanel({
                 className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
               >
                 <Plus className="h-3.5 w-3.5" /> Add layer
-              </Button>
+              </Button>}
               <Button variant="ghost" size="sm"
                 type="button"
                 disabled={uploading}

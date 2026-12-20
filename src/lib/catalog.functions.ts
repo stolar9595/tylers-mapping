@@ -1,3 +1,4 @@
+import { safeServiceUrl } from "./map-state";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -20,7 +21,7 @@ export interface CatalogDataset {
 
 const datasetInput = z.object({
   name: z.string().trim().min(1, "Name is required").max(120),
-  url: z.string().trim().url("Enter a valid URL"),
+  url: z.string().trim().url("Enter a valid URL").refine(safeServiceUrl, "Use HTTPS without credentials"),
   category: z.string().trim().min(1).max(60).default("Other"),
   provider: z.string().trim().max(80).default("Custom"),
   description: z.string().trim().max(400).default(""),
@@ -78,7 +79,7 @@ export const listCatalogDatasets = createServerFn({ method: "GET" }).handler(
       .order("name", { ascending: true });
     if (error) {
       console.error("listCatalogDatasets failed:", error.message);
-      return [];
+      throw new Error("Catalog unavailable");
     }
     return ((data ?? []) as Row[]).map(toDataset);
   },
