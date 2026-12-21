@@ -48,3 +48,11 @@ test("Canadian catalog entries come first without discarding other datasets", ()
   expect(sorted[1]).toBe(worldwide);
   expect(original[0]).toBe(worldwide);
 });
+
+test("background maps cover Canada and the world with unique, secure sources", () => {
+  const ids = new Set(BASEMAPS.map((b) => b.id));
+  expect(ids.size).toBe(BASEMAPS.length);
+  expect(BASEMAPS.length).toBeGreaterThan(15);
+  expect(BASEMAPS.filter((b) => !b.url.startsWith("https://")).length).toBe(0);
+  expect(new Set(STARTER_LAYERS.map((l) => l.id)).size).toBe(STARTER_LAYERS.length);
+});

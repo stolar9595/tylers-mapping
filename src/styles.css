@@ -166,6 +166,7 @@
 .map-sidebar .map-basemap-options {
   position: static;
   width: 100%;
+  max-height: none;
   margin-block: 8px 0;
 }
 .map-sidebar button {

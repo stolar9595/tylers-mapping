@@ -167,12 +167,17 @@ function buildOverlay(
     }
     case "wms": {
       if (!def.url || !def.wmsLayers) return null;
-      return L.tileLayer.wms(def.url, {
+      // Some servers accept only one WMS version; a "version" in the link selects it.
+      const service = new URL(def.url);
+      const version = service.searchParams.get("version");
+      service.searchParams.delete("version");
+      return L.tileLayer.wms(service.toString(), {
         pane,
         layers: def.wmsLayers,
         format: "image/png",
         transparent: true,
         opacity: def.opacity,
+        ...(version ? { version } : {}),
       });
     }
 
@@ -425,6 +430,7 @@ export default function LeafletMap({
     const options = {
       attribution: def.attribution,
       maxZoom: def.maxZoom,
+      ...(def.maxNativeZoom ? { maxNativeZoom: def.maxNativeZoom } : {}),
     };
     basemapRef.current = (
       def.wmsLayers

@@ -21,7 +21,7 @@ export default defineTool({
       .from("catalog_datasets")
       .select("id,name,provider,category,description,type,url,wms_layers")
       .order("name")
-      .limit(100);
+      .limit(300);
     if (category !== undefined) query = query.eq("category", category);
     const { data, error } = await query.abortSignal(ctx.signal);
     if (error) throw new ToolError("Could not load the dataset catalog. Try again.");

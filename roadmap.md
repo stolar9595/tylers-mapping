@@ -11,4 +11,6 @@
 - [x] Verify signed-in map saving and signed-out shared-link opening using a temporary test account.
 - [x] Add OAuth-protected dataset and saved-map assistant tools with a consent page.
 - [x] Add browser-local map and catalog tools without destructive or sharing actions.
-- [x] Verify consent handling, permissions, and extract the assistant tool catalog.
+- [x] Verify consent handling, permissions, and extract the assistant tool catalog.- [x] Add many more verified background maps (Canada and worldwide).
+- [x] Add many more verified catalog datasets (Canada first, plus worldwide) and confirm they load on the map.
+- [x] Add the user's uploaded HRDEM mosaic file to the catalog.

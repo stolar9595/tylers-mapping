@@ -25,3 +25,5 @@
 - Catalog device files are normalized to GeoJSON, uploaded only on confirmed form submission to a private bucket, and readable by visitors only while referenced in the public catalog; storage writes stay admin-only. Why: preserve public map compatibility without exposing unlisted files or device folders.
 - Both device pickers use the shared local dataset reader with lazy-loaded KML/shapefile converters and bounded ZIP expansion. Why: keep format validation and conversion consistent without uploading originals or fetching KML links.
 - Resolve shpjs's but-unzip dependency to its bundled browser entry in Vite, without externalizing it or globally adding browser conditions. Why: its package exports omit the hosting runtime conditions, while its browser entry has no Node dependencies.
+- A WMS layer link may carry a `version` query parameter, which the map passes to the WMS request instead of the link. Why: some servers accept only WMS 1.3.0.
+- Background maps declare `maxNativeZoom` when the provider stops short of the map's zoom range. Why: low-resolution sources upscale instead of going blank.

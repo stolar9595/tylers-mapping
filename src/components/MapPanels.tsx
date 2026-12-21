@@ -405,7 +405,7 @@ export function BasemapSwitcher({
         <span className="max-w-36 truncate text-xs">{current.name}</span>
       </Button>
       {open && (
-        <ul className="map-basemap-options absolute left-0 bottom-full mb-2 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+        <ul className="map-basemap-options absolute left-0 bottom-full mb-2 max-h-[min(24rem,60dvh)] w-56 overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
           {BASEMAPS.map((b) => (
             <li key={b.id}>
               <Button

@@ -9,8 +9,13 @@ export interface BasemapDef {
   url: string;
   attribution: string;
   maxZoom: number;
+  /** Deepest zoom the provider serves; deeper zooms upscale these tiles. */
+  maxNativeZoom?: number;
   wmsLayers?: string;
 }
+
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export const BASEMAPS: BasemapDef[] = [
   {
@@ -50,6 +55,108 @@ export const BASEMAPS: BasemapDef[] = [
     attribution: "Tiles &copy; Esri — Esri, DeLorme, NAVTEQ",
     maxZoom: 16,
   },
+  {
+    id: "esri-streets",
+    name: "Streets (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri — Esri, HERE, Garmin, USGS, NRCan",
+    maxZoom: 19,
+  },
+  {
+    id: "esri-natgeo",
+    name: "National Geographic (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri — National Geographic, Esri, Garmin, HERE, NRCan",
+    maxZoom: 19,
+    maxNativeZoom: 12,
+  },
+  {
+    id: "esri-light",
+    name: "Light Gray (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri — Esri, HERE, Garmin",
+    maxZoom: 19,
+    maxNativeZoom: 16,
+  },
+  {
+    id: "opentopomap",
+    name: "OpenTopoMap (contours)",
+    url: "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
+    attribution: `${OSM_ATTRIBUTION}, SRTM | tiles by <a href="https://opentopomap.org/">OpenTopoMap</a>`,
+    maxZoom: 19,
+    maxNativeZoom: 17,
+  },
+  {
+    id: "cyclosm",
+    name: "Trails & Cycling (CyclOSM)",
+    url: "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png",
+    attribution: `${OSM_ATTRIBUTION}, tiles by <a href="https://www.cyclosm.org/">CyclOSM</a>`,
+    maxZoom: 19,
+    maxNativeZoom: 18,
+  },
+  {
+    id: "osm-hot",
+    name: "Humanitarian (OSM)",
+    url: "https://tile-a.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+    attribution: `${OSM_ATTRIBUTION}, tiles by <a href="https://www.hotosm.org/">HOT</a>`,
+    maxZoom: 19,
+  },
+  {
+    id: "esri-relief",
+    name: "Shaded Relief (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri — Esri, USGS",
+    maxZoom: 19,
+    maxNativeZoom: 13,
+  },
+  {
+    id: "esri-terrain",
+    name: "Terrain (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri — Esri, USGS, NOAA",
+    maxZoom: 19,
+    maxNativeZoom: 9,
+  },
+  {
+    id: "esri-physical",
+    name: "Physical (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri — US National Park Service",
+    maxZoom: 19,
+    maxNativeZoom: 8,
+  },
+  {
+    id: "esri-ocean",
+    name: "Oceans (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}",
+    attribution: "Tiles &copy; Esri — GEBCO, NOAA, Garmin, Esri",
+    maxZoom: 19,
+    maxNativeZoom: 10,
+  },
+  {
+    id: "gebco-ocean",
+    name: "Ocean Depths (GEBCO)",
+    url: "https://wms.gebco.net/mapserv",
+    wmsLayers: "GEBCO_LATEST",
+    attribution: "GEBCO Compilation Group — GEBCO Grid",
+    maxZoom: 19,
+  },
+  {
+    id: "nasa-blue-marble",
+    name: "Blue Marble (NASA)",
+    url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+    attribution: "NASA EOSDIS GIBS — Blue Marble",
+    maxZoom: 19,
+    maxNativeZoom: 8,
+  },
+  {
+    id: "nasa-night",
+    name: "Earth at Night (NASA)",
+    url: "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png",
+    attribution: "NASA EOSDIS GIBS — Black Marble 2016",
+    maxZoom: 19,
+    maxNativeZoom: 8,
+  },
 ];
 
 export type OverlayType = "esri-feature" | "esri-dynamic" | "wms" | "geojson" | "tile";
@@ -76,9 +183,6 @@ export interface OverlayLayer {
   color: string;
   builtin?: boolean;
 }
-
-const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 export interface TileOverlayDef {
   id: string;
@@ -176,6 +280,37 @@ export const STARTER_LAYERS: OverlayLayer[] = [
     visible: true,
     opacity: 0.7,
     color: "#22c55e",
+    builtin: true,
+  },
+  {
+    id: "canada-hillshade",
+    name: "Canada Terrain Hillshade (HRDEM)",
+    type: "wms",
+    url: "https://datacube.services.geo.ca/ows/elevation?version=1.3.0",
+    wmsLayers: "dtm-hillshade",
+    visible: false,
+    opacity: 0.6,
+    color: "#a8a29e",
+    builtin: true,
+  },
+  {
+    id: "canada-protected-areas",
+    name: "Canada Protected Areas (ECCC)",
+    type: "esri-dynamic",
+    url: "https://maps-cartes.ec.gc.ca/arcgis/rest/services/CWS_SCF/CPCAD/MapServer",
+    visible: false,
+    opacity: 0.7,
+    color: "#4ade80",
+    builtin: true,
+  },
+  {
+    id: "world-earthquakes",
+    name: "Earthquakes — Past Week (USGS)",
+    type: "geojson",
+    url: "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson",
+    visible: false,
+    opacity: 0.9,
+    color: "#f43f5e",
     builtin: true,
   },
   {
