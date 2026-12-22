@@ -1,16 +1,6 @@
 # Request roadmap
-- [x] Favour Canada in new maps, starter layers and place search without changing saved maps.
-- [x] Add verified Canadian datasets and show them first; preserve existing catalog entries.
-- [x] Verify Canadian services, search behaviour and phone/desktop map display.
-- [x] Import KML and zipped shapefiles through both device pickers; verify conversion, catalog publication, and map display.
-- [x] Let the catalog dataset bar select device files, publish validated data, and verify it loads on the map.
-- [x] Move portrait map tools into an expandable sidebar while preserving desktop and on-map navigation.
-- [x] Fix portrait catalog overflow and verify both screen layouts.
-- [x] Add secure, one-time first-account admin setup.
-- [x] Test eligibility, authentication, repeated claims, and permanently consumed setup; database row lock serializes claims.
-- [x] Verify signed-in map saving and signed-out shared-link opening using a temporary test account.
-- [x] Add OAuth-protected dataset and saved-map assistant tools with a consent page.
-- [x] Add browser-local map and catalog tools without destructive or sharing actions.
-- [x] Verify consent handling, permissions, and extract the assistant tool catalog.- [x] Add many more verified background maps (Canada and worldwide).
-- [x] Add many more verified catalog datasets (Canada first, plus worldwide) and confirm they load on the map.
-- [x] Add the user's uploaded HRDEM mosaic file to the catalog.
+- [x] Check catalog services with real images or feature counts; all 21 previously unreliable Canadian services initially returned real map images.
+- [x] Replace the unreliable USGS National Hydrography URL with the verified official cached service.
+- [x] Remove unavailable USA Protected Areas (PAD-US), after the original and equivalent candidates failed verification.
+- [x] Verify the replacement hydrography map and removed catalog entry as a visitor on desktop and phone; verify Canada Land Cover 2020 also draws.
+- [ ] Finish repeated phone/desktop checks of the 21 Canadian federal services: blocked by the provider refusing requests after initially successful checks. Preserve these entries rather than treating the testing refusal as proof they are dead for everyone.
