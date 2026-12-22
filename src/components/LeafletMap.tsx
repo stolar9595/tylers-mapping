@@ -135,6 +135,29 @@ function buildOverlay(
             fillOpacity: 0.75 * def.opacity,
           }),
       });
+      // One damaged shape must not stop the rest of the layer from drawing.
+      const guarded = layer as unknown as {
+        createNewLayer: (f: unknown) => L.Layer | undefined;
+        _updateLayer: (existing: unknown, f: unknown) => void;
+      };
+      const create = guarded.createNewLayer.bind(layer);
+      const update = guarded._updateLayer.bind(layer);
+      // A shape repeated in a later response is already drawn; a failed redraw keeps it.
+      guarded._updateLayer = (existing, feature) => {
+        try {
+          update(existing, feature);
+        } catch {
+          /* keep the shape drawn from the first response */
+        }
+      };
+      guarded.createNewLayer = (feature) => {
+        try {
+          return create(feature);
+        } catch {
+          failed();
+          return undefined;
+        }
+      };
       layer.bindPopup((l) => {
         const props = (l as unknown as { feature?: { properties?: Record<string, unknown> } })
           .feature?.properties;

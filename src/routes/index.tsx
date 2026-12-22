@@ -421,7 +421,7 @@ function MapViewerPage() {
   }
 
   return (
-    <div className="map-page dark relative h-dvh w-full overflow-hidden bg-background">
+    <div className="map-page dark relative h-dvh w-full overflow-hidden bg-background text-foreground">
       {dialog}
       {track.active && (
         <button
@@ -544,7 +544,7 @@ function MapViewerPage() {
         open={menuOpen}
         onOpenChange={setMenuOpen}
         header={
-          <header className="flex min-w-0 flex-col gap-2">
+          <header className="flex min-w-0 flex-col gap-2 sm:max-w-80">
             <div className="map-tool-panel pointer-events-auto w-full sm:w-fit rounded-xl border border-border bg-card/90 px-3 py-2 shadow-lg backdrop-blur">
               <h1 className="text-sm font-bold tracking-tight text-foreground">GIS Map Viewer</h1>
               <p className="text-[11px] text-muted-foreground">

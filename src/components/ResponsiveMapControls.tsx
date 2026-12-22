@@ -68,7 +68,7 @@ export function ResponsiveMapControls({
         <span className="min-w-0 truncate text-sm font-semibold">GIS Map Viewer</span>
       </div>
       <SheetPortal>
-        <SheetOverlay className="z-[1400] bg-foreground/40 motion-reduce:animate-none" />
+        <SheetOverlay className="z-[1400] bg-foreground/40 motion-reduce:animate-none data-[state=closed]:pointer-events-none!" />
         <Dialog.Content
           aria-describedby={undefined}
           className="dark map-sidebar fixed inset-y-0 left-0 z-[1500] flex w-[min(360px,calc(100%-3.5rem))] flex-col border-r border-border bg-background text-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none"

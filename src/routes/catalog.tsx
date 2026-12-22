@@ -577,8 +577,8 @@ function CatalogPage() {
           </form>
         )}
 
-        <div className="mt-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative min-w-0 flex-1">
+        <div className="mt-6 flex min-w-0 flex-col gap-3">
+          <div className="relative min-w-0">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               value={query}

@@ -154,6 +154,7 @@
   backdrop-filter: none;
 }
 .map-sidebar header {
+  max-width: none;
   padding-block: 8px;
 }
 .map-sidebar .map-layer-panel {
@@ -326,4 +327,9 @@
 @media (max-height: 500px) {
   .gis-modal { max-height: 96dvh; padding: 0.75rem; }
   .map-sidebar-scroll { scroll-padding-bottom: 1rem; }
+}
+
+/* The map screen uses light text; Leaflet's own light controls keep dark text. */
+.map-page .leaflet-container {
+  color: #1c1917;
 }
