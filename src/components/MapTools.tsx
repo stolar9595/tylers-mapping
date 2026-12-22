@@ -136,7 +136,11 @@ export function SessionControls({
     return (
       <div className={`${panelClass} px-3 py-2 text-xs text-foreground`}>
         {currentName && <div className="mb-1 font-semibold">Viewing: {currentName}</div>}
-        <Link to="/auth" className="font-semibold text-primary hover:underline">
+        <Link
+          to="/auth"
+          search={{ next: currentId ? `/?map=${currentId}` : "/" }}
+          className="font-semibold text-primary hover:underline"
+        >
           Sign in to save your maps →
         </Link>
       </div>

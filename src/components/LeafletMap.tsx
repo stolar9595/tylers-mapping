@@ -169,7 +169,7 @@ function buildOverlay(
       if (!def.url) return null;
       const path = servicePath(def.url);
       const id = path?.id;
-      return esri.dynamicMapLayer({
+      const layer = esri.dynamicMapLayer({
         pane,
         url: path?.root ?? def.url,
         opacity: def.opacity,
@@ -178,6 +178,16 @@ function buildOverlay(
         ...(id != null ? { layers: [id] } : {}),
         ...(id != null && def.arcFilter ? { layerDefs: { [id]: whereClause(def.arcFilter) } } : {}),
       });
+      // An image still loading when the layer is removed must not report back to it.
+      layer.on("remove", () => {
+        map.eachLayer((child) => {
+          if (child instanceof L.ImageOverlay && child.options.pane === pane) {
+            child.off();
+            map.removeLayer(child);
+          }
+        });
+      });
+      return layer;
     }
     case "tile": {
       if (!def.url) return null;
