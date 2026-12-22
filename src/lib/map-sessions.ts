@@ -62,7 +62,7 @@ export async function saveSession(
 ): Promise<string> {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) throw new Error("Sign in to save maps.");
-  const payload = { name, state: parseMapState(state) as unknown as Json };
+  const payload = { name, state: parseMapState(state) as unknown as NonNullable<Json> };
   if (id) {
     const { error } = await supabase
       .from("map_sessions")
