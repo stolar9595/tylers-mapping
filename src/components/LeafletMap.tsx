@@ -269,6 +269,25 @@ function buildOverlay(
         fetchMapGeoJSON(def.url, signal)
           .then((data: GeoJSON.GeoJSON) => {
             if (signal.aborted) return;
+            // Large point files draw as clusters, the same as uploaded ones.
+            const clusters = clusterPoints(
+              map,
+              data,
+              def.color,
+              def.opacity,
+              propsPopup,
+              pane,
+              def.radius,
+              def.weight,
+            );
+            if (clusters) {
+              Object.assign(layer, {
+                setOpacity: (value: number) => clusters.setOpacity(value),
+                getBounds: () => clusters.getBounds(),
+              });
+              layer.addLayer(clusters);
+              return;
+            }
             // Add feature-by-feature so one malformed geometry can't break the layer.
             if (data.type === "FeatureCollection") {
               for (const f of data.features) {
