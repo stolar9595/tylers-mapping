@@ -16,13 +16,13 @@ export const Route = createFileRoute("/auth")({
       {
         name: "description",
         content:
-          "Sign in to save and share maps, or complete first-account administrator setup for the GIS Map Viewer.",
+          "Sign in to save and share your maps in the GIS Map Viewer.",
       },
       { property: "og:title", content: "Sign in — GIS Map Viewer Accounts" },
       {
         property: "og:description",
         content:
-          "Save and share your GIS maps and claim first-account administrator access after confirming your email.",
+          "Sign in to save and share your GIS maps.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -63,7 +63,7 @@ function AuthPage() {
         if (data.session) navigate({ href: next });
         else
           setMessage(
-            "Check your email to confirm your account, then sign in. First-account admin setup is on the dataset catalog page.",
+            "Check your email to confirm your account, then sign in.",
           );
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({ email, password });

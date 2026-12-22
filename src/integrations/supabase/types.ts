@@ -20,6 +20,7 @@ export type Database = {
           claimed_by: string | null
           singleton: boolean
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string | null
           claimed_by?: string | null
@@ -46,6 +47,7 @@ export type Database = {
           url: string
           wms_layers: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string
           color?: string
@@ -80,16 +82,17 @@ export type Database = {
           id: string
           is_public: boolean
           name: string
-          state: Json
+          state: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           is_public?: boolean
           name?: string
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -98,7 +101,7 @@ export type Database = {
           id?: string
           is_public?: boolean
           name?: string
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -110,6 +113,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -127,8 +131,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      claim_first_account_admin: { Args: never; Returns: string }
-      get_admin_setup_status: { Args: never; Returns: string }
+      get_admin_setup_status: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

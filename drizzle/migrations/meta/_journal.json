@@ -29,6 +29,13 @@
       "when": 1795830517646,
       "tag": "0003_catalog_device_files",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797906056383,
+      "tag": "0004_retire_first_account_admin_claim",
+      "breakpoints": true
     }
   ]
 }

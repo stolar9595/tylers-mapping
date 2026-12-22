@@ -15,8 +15,8 @@
 - Saved maps live in `map_sessions` (state jsonb: basemap, overlays, drawings, view); owners manage via RLS, `is_public` enables read-only share links at `/?map=<id>`. Why: per-account sessions + sharing.
 - Map sessions are read/written from the browser Supabase client (RLS enforces ownership). Why: simple, no server state needed.
 - Measurement math lives in `src/lib/measure.ts` with tests in `src/test/` (run `bun test src/test`). Why: logic the user relies on.
-- First-account admin setup uses authenticated, no-argument database RPCs with a locked singleton and earliest confirmed-account validation; never accept a caller-supplied user ID. Why: prevent concurrent claims, privilege escalation, and reopening setup after admin removal.
-- Bootstrap security integration tests execute the production migration in isolated PGlite PostgreSQL with synthetic accounts. Why: test the actual permission boundary without consuming the owner's one-time claim.
+- No function or policy may grant a role to its caller; self-service admin claiming is retired and admins are added only by a direct database change. Why: any sign-up path to admin lets a stranger take over the catalog.
+- Admin-access integration tests execute the production migrations in isolated PGlite PostgreSQL with synthetic accounts. Why: test the actual permission boundary without touching real accounts.
 - MCP uses SDK-generated TanStack routes and OAuth client-claim verification; all database tools use a lazy caller-scoped client and own-map filters. Why: preserve identity and RLS without exposing browser sessions or widening public access.
 - Browser-local tools use useWebMCP in their owning screens, shared UI actions, and static fail-open telemetry; omit consequential actions. Why: keep screen permissions and tool lifetimes aligned with the normal UI.
 - Sign-in validates local return paths once and preserves them through password, email confirmation and existing social providers. Why: consent requests must survive every offered login method without open redirects.
