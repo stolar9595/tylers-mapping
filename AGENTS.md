@@ -28,3 +28,4 @@
 - Resolve shpjs's but-unzip dependency to its bundled browser entry in Vite, without externalizing it or globally adding browser conditions. Why: its package exports omit the hosting runtime conditions, while its browser entry has no Node dependencies.
 - A WMS layer link may carry a `version` query parameter, which the map passes to the WMS request instead of the link. Why: some servers accept only WMS 1.3.0.
 - Background maps declare `maxNativeZoom` when the provider stops short of the map's zoom range. Why: low-resolution sources upscale instead of going blank.
+- Saved-map timestamps are stamped by a database trigger on insert and update, never taken from the caller. Why: the browser writes maps directly, so any value it sends could be forged.

@@ -43,6 +43,13 @@
       "when": 1798161611178,
       "tag": "0005_add_map_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798225377278,
+      "tag": "0006_bind_map_session_timestamps",
+      "breakpoints": true
     }
   ]
 }
