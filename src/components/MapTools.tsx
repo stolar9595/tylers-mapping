@@ -23,6 +23,7 @@ import {
 } from "@/lib/map-sessions";
 import { useMapPrompt } from "@/components/useMapPrompt";
 import { Button } from "@/components/ui/button";
+import { activeCollectionFilter } from "@/lib/map-collections";
 
 const panelClass =
   "map-tool-panel pointer-events-auto rounded-xl border border-border bg-card/90 shadow-lg backdrop-blur";
@@ -122,8 +123,9 @@ export function SessionControls({
   const collections = Array.from(
     new Set(maps.flatMap((m) => (m.collection ? [m.collection] : []))),
   ).sort((a, b) => a.localeCompare(b));
+  const activeFilter = activeCollectionFilter(filter, collections, NONE);
   const listed = maps.filter(
-    (m) => !filter || (filter === NONE ? !m.collection : m.collection === filter),
+    (m) => !activeFilter || (activeFilter === NONE ? !m.collection : m.collection === activeFilter),
   );
 
   useEffect(() => {
@@ -252,7 +254,7 @@ export function SessionControls({
         <select
           aria-label="Show collection"
           className={`${field} w-full`}
-          value={filter && filter !== NONE && !collections.includes(filter) ? "" : filter}
+          value={activeFilter}
           onChange={(e) => setFilter(e.target.value)}
         >
           <option value="">All maps ({maps.length})</option>

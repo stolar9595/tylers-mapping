@@ -7,3 +7,6 @@
 - [x] Notes and labels on drawings: title, note, colour and an always-on label switch for pins, lines and areas; verified on desktop and phone.
 - [x] Legend and layer styling: legend button on the map (layers, server legends, titled drawings) and a fill setting beside colour, stroke and point size.
 - [x] Collections and embeds: maps can be filed into collections and filtered in My maps; "Copy embed" gives code for a read-only `/embed/<id>` view, verified signed out on desktop and phone.
+- [ ] Test all four features on the published desktop/phone site: blocked by its private Lovable login gate; privacy was not changed. External embeds face the same gate.
+- [x] Preview desktop/phone checks passed: pin/line/area notes and labels, reshaping/deletion, vector styling, saved collections, and signed-out read-only embeds; temporary test maps deleted by their returned IDs.
+- [x] Fix the empty My maps list after removing the last map from a selected collection; regression tests and browser checks pass (61 tests total).
