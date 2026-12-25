@@ -18,6 +18,7 @@ const overlay = z
     group: z.string().max(60).optional(),
     weight: z.number().min(1).max(10).optional(),
     radius: z.number().min(2).max(20).optional(),
+    fillOpacity: z.number().min(0).max(1).optional(),
     type: z.enum(["tile", "wms", "esri-feature", "esri-dynamic", "geojson"]),
     visible: z.boolean(),
     opacity: z.number().min(0).max(1),
@@ -47,6 +48,9 @@ const drawing = z
     kind: z.enum(["line", "area", "note"]),
     points: z.array(z.tuple([lat, lng])),
     label: z.string().max(4096).optional(),
+    note: z.string().max(4096).optional(),
+    color: z.string().regex(/^#[a-f0-9]{6}$/i).optional(),
+    showLabel: z.boolean().optional(),
   })
   .refine((d) => d.points.length >= { note: 1, line: 2, area: 3 }[d.kind]);
 

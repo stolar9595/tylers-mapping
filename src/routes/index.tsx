@@ -21,6 +21,8 @@ import { useBlocker } from "@tanstack/react-router";
 import { BasemapSwitcher, LayerPanel, SearchBox } from "@/components/MapPanels";
 import type { DrawMode, FlyToTarget, MapView } from "@/components/LeafletMap";
 import { DrawToolbar, SessionControls } from "@/components/MapTools";
+import { DrawingEditor } from "@/components/DrawingEditor";
+import { Legend } from "@/components/Legend";
 import { ResponsiveMapControls } from "@/components/ResponsiveMapControls";
 import { loadSession, saveSession, setSessionPublic, type MapState } from "@/lib/map-sessions";
 import type { Drawing } from "@/lib/measure";
@@ -67,6 +69,7 @@ function MapViewerPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const { ask, dialog } = useMapPrompt();
   const [editing, setEditing] = useState<Drawing | null>(null);
+  const [selected, setSelected] = useState<Drawing | null>(null);
   const [drawMode, setDrawMode] = useState<DrawMode>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
@@ -172,7 +175,7 @@ function MapViewerPage() {
     setMapParam(id);
   }
 
-  async function shareMap() {
+  async function shareMap(embed = false) {
     if (!session.id) return;
     if (!session.isPublic) {
       if (dirty) throw new Error("Save your changes before sharing.");
@@ -187,11 +190,15 @@ function MapViewerPage() {
       await setSessionPublic(session.id, true);
     }
     setSession((s) => ({ ...s, isPublic: true }));
-    const url = `${window.location.origin}/?map=${session.id}`;
+    const { origin } = window.location;
+    const title = (session.name ?? "Map").replace(/[<>"&]/g, "");
+    const text = embed
+      ? `<iframe src="${origin}/embed/${session.id}" title="${title}" width="100%" height="480" style="border:0" loading="lazy" allow="fullscreen"></iframe>`
+      : `${origin}/?map=${session.id}`;
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
     } catch {
-      throw new Error(`Map shared. Copy this link: ${url}`);
+      throw new Error(`Map shared. Copy this ${embed ? "code" : "link"}: ${text}`);
     }
   }
 
@@ -495,10 +502,7 @@ function MapViewerPage() {
               drawMode={drawMode}
               drawings={drawings}
               editing={editing}
-              onEdit={(drawing) => {
-                setEditing(drawing);
-                setDrawMode(drawing.kind);
-              }}
+              onSelect={setSelected}
               onDrawingAdd={(d) => {
                 changed();
                 setDrawings((prev) =>
@@ -518,6 +522,35 @@ function MapViewerPage() {
         </ClientOnly>
       </div>
 
+      {selected && (
+        <DrawingEditor
+          key={selected.id}
+          drawing={selected}
+          onClose={() => setSelected(null)}
+          onSave={(next) => {
+            changed();
+            setDrawings((prev) => prev.map((d) => (d.id === next.id ? next : d)));
+            setSelected(null);
+          }}
+          onDelete={() => {
+            changed();
+            setDrawings((prev) => prev.filter((d) => d.id !== selected.id));
+            setSelected(null);
+          }}
+          onReshape={() => {
+            setEditing(selected);
+            setDrawMode(selected.kind);
+            setSelected(null);
+          }}
+        />
+      )}
+      {!drawMode && (
+        <Legend
+          overlays={overlays}
+          drawings={drawings}
+          className="absolute bottom-8 right-14 z-[1050]"
+        />
+      )}
       {(uploadError || (catalogError && loadCatalogSelection().length > 0)) && (
         <div
           role="alert"
@@ -579,7 +612,8 @@ function MapViewerPage() {
               isMine={session.isMine}
               isPublic={session.isPublic}
               onSave={saveMap}
-              onShare={shareMap}
+              onShare={() => shareMap()}
+              onEmbed={() => shareMap(true)}
               onPrivate={async () => {
                 if (!session.id) return;
                 await setSessionPublic(session.id, false);

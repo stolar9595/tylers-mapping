@@ -48,11 +48,25 @@ export interface Drawing {
   id: string;
   kind: "line" | "area" | "note";
   points: LatLng[];
+  /** Title for lines and areas; the text of a note pin. */
   label?: string;
+  /** Longer free-text note shown when the drawing is opened. */
+  note?: string;
+  color?: string;
+  /** False hides the always-on map label; it still shows on hover. */
+  showLabel?: boolean;
 }
+
+export const DRAWING_COLOR = "#facc15";
 
 export function drawingSummary(d: Drawing): string {
   if (d.kind === "line") return formatDistance(pathLength(d.points));
   if (d.kind === "area") return formatArea(polygonArea(d.points));
   return d.label ?? "";
+}
+
+/** Map label: the title, then the measurement for lines and areas. */
+export function drawingLabel(d: Drawing): string {
+  if (d.kind === "note") return d.label ?? "";
+  return d.label ? `${d.label} · ${drawingSummary(d)}` : drawingSummary(d);
 }

@@ -165,6 +165,8 @@ export interface OverlayLayer {
   group?: string;
   weight?: number;
   radius?: number;
+  /** Fill strength of polygons, 0–1; 0.25 when unset. */
+  fillOpacity?: number;
   arcFilter?: import("./arcgis").ArcFilter;
   id: string;
   name: string;

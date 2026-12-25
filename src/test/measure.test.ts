@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { formatArea, formatDistance, haversine, pathLength, polygonArea } from "../lib/measure";
+import {
+  drawingLabel,
+  formatArea,
+  formatDistance,
+  haversine,
+  pathLength,
+  polygonArea,
+} from "../lib/measure";
 
 test("one degree of longitude at the equator is ~111.2 km", () => {
   expect(haversine([0, 0], [0, 1]) / 1000).toBeCloseTo(111.2, 0);
@@ -65,4 +72,14 @@ test("date line polygons use the short arc in either direction", () => {
       [0, 179],
     ]),
   ).toBeCloseTo(expected, 2);
+});
+
+test("a titled line is labelled with its title and its length", () => {
+  const points: [number, number][] = [
+    [0, 0],
+    [0, 0.1],
+  ];
+  expect(drawingLabel({ id: "a", kind: "line", points })).toBe("11.12 km");
+  expect(drawingLabel({ id: "a", kind: "line", points, label: "Creek" })).toBe("Creek · 11.12 km");
+  expect(drawingLabel({ id: "b", kind: "note", points: [[0, 0]], label: "Camp" })).toBe("Camp");
 });

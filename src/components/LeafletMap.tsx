@@ -13,7 +13,8 @@ import { BASEMAPS, type OverlayLayer } from "@/lib/map-layers";
 import { fetchMapGeoJSON } from "@/lib/catalog-files";
 import { DEFAULT_MAP_VIEW } from "@/lib/geographic-preference";
 import {
-  drawingSummary,
+  DRAWING_COLOR,
+  drawingLabel,
   formatArea,
   formatDistance,
   pathLength,
@@ -45,7 +46,10 @@ interface Props {
   flyTo: FlyToTarget | null;
   drawMode?: DrawMode;
   editing: Drawing | null;
-  onEdit: (drawing: Drawing) => void;
+  /** A drawing was tapped: open its title, note and colour. */
+  onSelect?: (drawing: Drawing) => void;
+  /** Tapping a drawing shows its details instead of opening the editor. */
+  readOnly?: boolean;
   drawings?: Drawing[];
   onDrawingAdd?: (d: Drawing) => void;
   onDrawEnd?: () => void;
@@ -75,13 +79,13 @@ function propsPopup(properties: Record<string, unknown> | null | undefined): str
   return `<div style="max-height:220px;overflow:auto;font-size:12px"><table>${rows}</table></div>`;
 }
 
-function setLayerOpacity(layer: L.Layer, opacity: number) {
+function setLayerOpacity(layer: L.Layer, opacity: number, fill = 0.25) {
   if ("setOpacity" in layer && typeof layer.setOpacity === "function") {
     layer.setOpacity(opacity);
   } else if ("setStyle" in layer && typeof layer.setStyle === "function") {
     layer.setStyle((feature?: GeoJSON.Feature) => ({
       opacity,
-      fillOpacity: opacity * (feature?.geometry?.type.endsWith("Point") ? 0.75 : 0.25),
+      fillOpacity: opacity * (feature?.geometry?.type.endsWith("Point") ? 0.75 : fill),
     }));
   }
 }
@@ -93,6 +97,7 @@ function sameSource(a: OverlayLayer, b: OverlayLayer) {
     a.geojson === b.geojson &&
     a.weight === b.weight &&
     a.radius === b.radius &&
+    a.fillOpacity === b.fillOpacity &&
     a.color === b.color &&
     a.wmsLayers === b.wmsLayers &&
     a.maxZoom === b.maxZoom &&
@@ -122,7 +127,7 @@ function buildOverlay(
           color: def.color,
           weight: def.weight ?? 1.5,
           fillColor: def.color,
-          fillOpacity: 0.25 * def.opacity,
+          fillOpacity: (def.fillOpacity ?? 0.25) * def.opacity,
         }),
         pointToLayer: (_f, latlng) =>
           L.circleMarker(latlng, {
@@ -247,7 +252,7 @@ function buildOverlay(
           color: def.color,
           weight: def.weight ?? 2,
           fillColor: def.color,
-          fillOpacity: 0.25 * def.opacity,
+          fillOpacity: (def.fillOpacity ?? 0.25) * def.opacity,
         }),
         pointToLayer: (_f, latlng) =>
           L.circleMarker(latlng, {
@@ -320,7 +325,8 @@ export default function LeafletMap({
   drawMode = null,
   drawings = [],
   editing,
-  onEdit,
+  onSelect,
+  readOnly = false,
   onDrawingAdd,
   onDrawEnd,
   onViewChange,
@@ -330,8 +336,8 @@ export default function LeafletMap({
   const drawingsGroupRef = useRef<L.LayerGroup | null>(null);
   const draftLayerRef = useRef<L.Layer | null>(null);
   const [draft, setDraft] = useState<LatLng[]>([]);
-  const cbRef = useRef({ onDrawingAdd, onDrawEnd, onViewChange, drawMode, onEdit });
-  cbRef.current = { onDrawingAdd, onDrawEnd, onViewChange, drawMode, onEdit };
+  const cbRef = useRef({ onDrawingAdd, onDrawEnd, onViewChange, drawMode, onSelect });
+  cbRef.current = { onDrawingAdd, onDrawEnd, onViewChange, drawMode, onSelect };
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const basemapRef = useRef<L.TileLayer | null>(null);
@@ -504,7 +510,7 @@ export default function LeafletMap({
       if (existing && def.visible && sameSource(existing.def, def)) {
         if (failure === existing.def) setFailure(def);
         existing.def = def;
-        setLayerOpacity(existing.layer, def.opacity);
+        setLayerOpacity(existing.layer, def.opacity, def.fillOpacity);
         continue;
       }
       if (existing) {
@@ -534,7 +540,9 @@ export default function LeafletMap({
             const opacity = current.def.opacity;
             child.setStyle({
               opacity,
-              fillOpacity: opacity * (child instanceof L.CircleMarker ? 0.75 : 0.25),
+              fillOpacity:
+                opacity *
+                (child instanceof L.CircleMarker ? 0.75 : (current.def.fillOpacity ?? 0.25)),
             });
           }
         });
@@ -619,38 +627,43 @@ export default function LeafletMap({
     group.clearLayers();
     for (const d of drawings) {
       if (editing?.id === d.id) continue;
-      const style = { color: "#facc15", weight: 2.5, fillOpacity: 0.2 };
+      const color = d.color ?? DRAWING_COLOR;
+      const style = { color, weight: 2.5, fillOpacity: 0.2 };
       const layer =
         d.kind === "note"
           ? L.circleMarker(d.points[0]!, {
               radius: 6,
-              color: "#facc15",
-              fillColor: "#facc15",
+              color,
+              fillColor: color,
               fillOpacity: 0.9,
             })
           : d.kind === "area"
             ? L.polygon(d.points, style)
             : L.polyline(d.points, style);
-      layer.bindTooltip(escapeHtml(drawingSummary(d)), {
-        permanent: true,
-        direction: "top",
-        className: "font-semibold",
-      });
-      if (!drawMode) {
+      const text = drawingLabel(d);
+      if (text)
+        layer.bindTooltip(escapeHtml(text), {
+          permanent: d.showLabel !== false,
+          direction: "top",
+          className: "font-semibold",
+        });
+      if (readOnly) {
+        layer.bindPopup(
+          `<strong>${escapeHtml(text)}</strong>${
+            d.note
+              ? `<div style="margin-top:4px;white-space:pre-wrap;max-height:200px;overflow:auto">${escapeHtml(d.note)}</div>`
+              : ""
+          }`,
+        );
+      } else if (!drawMode) {
         layer.on("click", (event) => {
           L.DomEvent.stopPropagation(event);
-          if (d.kind === "note") {
-            void ask("Edit annotation", d.label ?? "", 4096).then((label) => {
-              if (label) cbRef.current.onDrawingAdd?.({ ...d, label });
-            });
-          } else {
-            cbRef.current.onEdit(d);
-          }
+          cbRef.current.onSelect?.(d);
         });
       }
       group.addLayer(layer);
     }
-  }, [drawings, drawMode, editing, ask]);
+  }, [drawings, drawMode, editing, readOnly]);
 
   // Jump to a saved view
   useEffect(() => {
@@ -660,7 +673,12 @@ export default function LeafletMap({
   function finishDraft() {
     const min = drawMode === "area" ? 3 : 2;
     if (drawMode && drawMode !== "note" && draft.length >= min) {
-      onDrawingAdd?.({ id: editing?.id ?? `drw-${Date.now()}`, kind: drawMode, points: draft });
+      onDrawingAdd?.({
+        ...editing,
+        id: editing?.id ?? `drw-${Date.now()}`,
+        kind: drawMode,
+        points: draft,
+      });
     }
     setDraft([]);
     onDrawEnd?.();

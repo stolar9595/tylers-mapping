@@ -78,6 +78,7 @@ export type Database = {
       }
       map_sessions: {
         Row: {
+          collection: string | null
           created_at: string
           id: string
           is_public: boolean
@@ -88,6 +89,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          collection?: string | null
           created_at?: string
           id?: string
           is_public?: boolean
@@ -97,6 +99,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          collection?: string | null
           created_at?: string
           id?: string
           is_public?: boolean

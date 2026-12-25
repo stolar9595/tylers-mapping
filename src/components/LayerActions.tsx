@@ -76,6 +76,17 @@ export function LayerActions({
                 />
               </label>
               <label>
+                Fill · {Math.round((layer.fillOpacity ?? 0.25) * 100)}%
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={layer.fillOpacity ?? 0.25}
+                  onChange={(e) => patch({ fillOpacity: Number(e.target.value) })}
+                />
+              </label>
+              <label>
                 Point radius · {layer.radius ?? 5}px
                 <input
                   type="range"

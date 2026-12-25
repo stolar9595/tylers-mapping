@@ -45,3 +45,30 @@ test("service URLs require HTTPS and exclude embedded credentials", () => {
     expect(safeServiceUrl(url)).toBe(false);
   }
 });
+
+test("drawings keep their title, note, colour and label setting", () => {
+  const drawing = {
+    id: "d1",
+    kind: "line",
+    points: [
+      [50, -100],
+      [51, -101],
+    ],
+    label: "North trail",
+    note: "Washed out after the bridge",
+    color: "#22c55e",
+    showLabel: false,
+  };
+  const saved = parseMapState({ ...state, drawings: [drawing] }).drawings[0];
+  expect(saved?.label).toBe("North trail");
+  expect(saved?.note).toBe("Washed out after the bridge");
+  expect(saved?.color).toBe("#22c55e");
+  expect(saved?.showLabel).toBe(false);
+  let rejected = false;
+  try {
+    parseMapState({ ...state, drawings: [{ ...drawing, color: "red" }] });
+  } catch {
+    rejected = true;
+  }
+  expect(rejected).toBe(true);
+});

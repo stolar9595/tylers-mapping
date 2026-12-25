@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Check,
+  Code2,
   FolderOpen,
   Link2,
   MapPin,
@@ -14,7 +15,13 @@ import {
 
 import { supabase } from "@/integrations/supabase/client";
 import type { DrawMode } from "@/components/LeafletMap";
-import { deleteSession, listMySessions, type MapSessionSummary } from "@/lib/map-sessions";
+import {
+  deleteSession,
+  listMySessions,
+  setSessionCollection,
+  type MapSessionSummary,
+} from "@/lib/map-sessions";
+import { useMapPrompt } from "@/components/useMapPrompt";
 import { Button } from "@/components/ui/button";
 
 const panelClass =
@@ -68,12 +75,17 @@ export function DrawToolbar({
       )}
       {drawingCount > 0 && !mode && (
         <p className="basis-full px-2 pb-1 text-xs text-muted-foreground">
-          Tap a drawing to edit it. Drag points to move them.
+          Tap a drawing to name it, add a note, change its colour or reshape it.
         </p>
       )}
     </div>
   );
 }
+
+const NONE = "\u0000none";
+const NEW = "\u0000new";
+const field =
+  "min-h-8 min-w-0 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
 
 export function SessionControls({
   currentId,
@@ -82,6 +94,7 @@ export function SessionControls({
   isPublic,
   onSave,
   onShare,
+  onEmbed,
   onOpen,
   onPrivate,
   onDeleted,
@@ -93,6 +106,7 @@ export function SessionControls({
   isPublic: boolean;
   onSave: (asNew: boolean) => Promise<void>;
   onShare: () => Promise<void>;
+  onEmbed: () => Promise<void>;
   onOpen: (id: string) => void;
   onPrivate: () => Promise<void>;
   onDeleted: () => void;
@@ -103,6 +117,14 @@ export function SessionControls({
   const [maps, setMaps] = useState<MapSessionSummary[]>([]);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const { ask, dialog } = useMapPrompt();
+  const collections = Array.from(
+    new Set(maps.flatMap((m) => (m.collection ? [m.collection] : []))),
+  ).sort((a, b) => a.localeCompare(b));
+  const listed = maps.filter(
+    (m) => !filter || (filter === NONE ? !m.collection : m.collection === filter),
+  );
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
@@ -149,6 +171,7 @@ export function SessionControls({
 
   return (
     <div className={`${panelClass} space-y-2 p-2 text-xs`}>
+      {dialog}
       {currentName && (
         <div className="truncate px-1 font-semibold">
           {currentName}
@@ -186,6 +209,18 @@ export function SessionControls({
             link
           </Button>
         )}
+        {currentId && isMine && (
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            disabled={busy}
+            className={btn}
+            onClick={() => run(onEmbed, "Embed code copied")}
+          >
+            <Code2 className="h-3.5 w-3.5" /> Copy embed
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -213,11 +248,33 @@ export function SessionControls({
         )}
       </div>
       {msg && <div className="px-1 text-muted-foreground">{msg}</div>}
+      {listOpen && collections.length > 0 && (
+        <select
+          aria-label="Show collection"
+          className={`${field} w-full`}
+          value={filter && filter !== NONE && !collections.includes(filter) ? "" : filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="">All maps ({maps.length})</option>
+          {collections.map((name) => (
+            <option key={name} value={name}>
+              {name} ({maps.filter((m) => m.collection === name).length})
+            </option>
+          ))}
+          <option value={NONE}>No collection</option>
+        </select>
+      )}
       {listOpen && (
-        <ul className="max-h-48 space-y-1 overflow-auto">
+        <ul className="max-h-64 space-y-1 overflow-auto">
           {maps.length === 0 && <li className="px-1 text-muted-foreground">No saved maps yet.</li>}
-          {maps.map((m) => (
-            <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
+          {maps.length > 0 && listed.length === 0 && (
+            <li className="px-1 text-muted-foreground">No maps in this collection.</li>
+          )}
+          {listed.map((m) => (
+            <li
+              key={m.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1 border-b border-border pb-1 last:border-0"
+            >
               <Button
                 variant="ghost"
                 size="sm"
@@ -249,6 +306,32 @@ export function SessionControls({
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
+              <select
+                aria-label={`Collection for ${m.name}`}
+                className={`${field} col-span-2`}
+                disabled={busy}
+                value={m.collection ?? ""}
+                onChange={async (e) => {
+                  let name: string | null = e.target.value || null;
+                  if (name === NEW) {
+                    name = await ask("New collection name", "", 60);
+                    if (!name) return;
+                  }
+                  const collection = name;
+                  void run(
+                    () => setSessionCollection(m.id, collection),
+                    collection ? `Moved to ${collection}` : "Removed from collection",
+                  );
+                }}
+              >
+                <option value="">No collection</option>
+                {collections.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+                <option value={NEW}>New collection…</option>
+              </select>
             </li>
           ))}
         </ul>

@@ -1,6 +1,6 @@
 import type { Feature, FeatureCollection, GeoJSON, Geometry, Position } from "geojson";
 import type { OverlayLayer } from "./map-layers";
-import { drawingSummary, pathLength, type Drawing } from "./measure";
+import { drawingLabel, pathLength, type Drawing } from "./measure";
 
 export type View = { lat: number; lng: number; zoom: number };
 export type Bookmark = View & { name: string };
@@ -64,7 +64,12 @@ export function drawingData(drawings: Drawing[]): FeatureCollection {
           : d.kind === "area"
             ? { type: "Polygon", coordinates: [[...coords, coords[0]!]] }
             : { type: "LineString", coordinates: coords };
-      return { type: "Feature", geometry, properties: { name: drawingSummary(d), kind: d.kind } };
+      return { type: "Feature", geometry, properties: {
+          name: drawingLabel(d),
+          kind: d.kind,
+          ...(d.note ? { description: d.note } : {}),
+        },
+      };
     }),
   };
 }

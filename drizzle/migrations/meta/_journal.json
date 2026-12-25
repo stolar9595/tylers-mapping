@@ -36,6 +36,13 @@
       "when": 1797906056383,
       "tag": "0004_retire_first_account_admin_claim",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798161611178,
+      "tag": "0005_add_map_collections",
+      "breakpoints": true
     }
   ]
 }
