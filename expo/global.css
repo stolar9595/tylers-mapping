@@ -2,41 +2,41 @@
 @tailwind components;
 @tailwind utilities;
 
-/* RGB channels so tailwind.config.ts can add alpha; lib/theme.ts mirrors them as hex. iOS system colors, with the
-   accents from Apple's increased-contrast set and a darker light muted text so every pairing clears 4.5:1. */
+/* RGB channels so tailwind.config.ts can add alpha; lib/theme.ts mirrors them as hex. Tylers Mapping: slate ink on a cool
+   neutral ground; in the dark the survey-marker yellow of the drawing tools is the accent. */
 @layer base {
   :root {
-    --background: 242 242 247;
-    --foreground: 0 0 0;
+    --background: 244 245 247;
+    --foreground: 15 23 42;
     --card: 255 255 255;
-    --card-foreground: 0 0 0;
-    --primary: 0 64 221;
-    --primary-foreground: 255 255 255;
-    --secondary: 229 229 234;
-    --secondary-foreground: 0 0 0;
-    --muted: 229 229 234;
-    --muted-foreground: 92 92 97;
-    --destructive: 215 0 21;
+    --card-foreground: 15 23 42;
+    --primary: 30 41 59;
+    --primary-foreground: 248 250 252;
+    --secondary: 228 231 236;
+    --secondary-foreground: 15 23 42;
+    --muted: 228 231 236;
+    --muted-foreground: 84 96 115;
+    --destructive: 200 30 30;
     --destructive-foreground: 255 255 255;
-    --border: 231 231 232;
-    --input: 229 229 234;
+    --border: 226 229 234;
+    --input: 232 235 240;
   }
 
   .dark:root {
-    --background: 0 0 0;
-    --foreground: 255 255 255;
-    --card: 28 28 30;
-    --card-foreground: 255 255 255;
-    --primary: 64 156 255;
-    --primary-foreground: 0 0 0;
-    --secondary: 44 44 46;
-    --secondary-foreground: 255 255 255;
-    --muted: 44 44 46;
-    --muted-foreground: 152 152 157;
-    --destructive: 255 69 58;
+    --background: 11 15 23;
+    --foreground: 241 245 249;
+    --card: 23 29 41;
+    --card-foreground: 241 245 249;
+    --primary: 250 204 21;
+    --primary-foreground: 26 20 0;
+    --secondary: 36 44 60;
+    --secondary-foreground: 241 245 249;
+    --muted: 36 44 60;
+    --muted-foreground: 148 160 180;
+    --destructive: 248 113 113;
     --destructive-foreground: 0 0 0;
-    --border: 56 56 58;
-    --input: 44 44 46;
+    --border: 42 50 66;
+    --input: 36 44 60;
   }
 }
 

@@ -16,8 +16,9 @@ import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
+import { MapStoreProvider } from "../lib/map/store";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
-import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -70,6 +71,14 @@ export default function RootLayout() {
     document.documentElement.classList.toggle("dark", scheme === "dark");
   }, [scheme]);
 
+  const colors = palette[scheme];
+  const subHeader = {
+    headerShown: true,
+    headerShadowVisible: false,
+    headerStyle: Platform.OS === "web" ? { backgroundColor: colors.background } : undefined,
+    contentStyle: { backgroundColor: colors.background },
+  };
+
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
   if (!entranceReady) return null;
 
@@ -85,14 +94,29 @@ export default function RootLayout() {
                 <ReduceMotionSync />
                 <OSBridge />
                 <StatusBar style="auto" />
-                <ExpandHost>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      ...platformStackOptions,
-                    }}
-                  />
-                </ExpandHost>
+                <MapStoreProvider>
+                  <ExpandHost>
+                    <Stack screenOptions={{ headerShown: false, ...platformStackOptions }}>
+                      <Stack.Screen name="(tabs)" />
+                      <Stack.Screen
+                        name="catalog"
+                        options={{ ...subHeader, title: "Add layers", headerBackTitle: "Layers" }}
+                      />
+                      <Stack.Screen
+                        name="layer/[id]"
+                        options={{
+                          ...subHeader,
+                          title: "Layer",
+                          presentation: "formSheet",
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen name="drawing/[id]" options={{ ...subHeader, title: "Drawing", presentation: "modal" }} />
+                      <Stack.Screen name="save" options={{ ...subHeader, title: "Save map", presentation: "modal" }} />
+                    </Stack>
+                  </ExpandHost>
+                </MapStoreProvider>
                 <ToastHost />
               </ThemeProvider>
             </LovableSimulatorGuard>
