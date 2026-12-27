@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Tylers Mapping",
+    "slug": "p6911bb8e46e3496da836ba2b5178693c",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "p6911bb8e46e3496da836ba2b5178693c",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "app.tylersmapping.jkkgqs"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/lovable-android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font"
+    ],
+    "android": {
+      "package": "app.tylersmapping.jkkgqs"
+    }
+  }
+}
