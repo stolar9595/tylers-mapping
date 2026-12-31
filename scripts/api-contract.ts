@@ -16,6 +16,25 @@ import type { ApiMethod, ApiOperationEntry } from "../src/lib/api-route";
 
 const ROUTES_DIR = "src/routes/api/public";
 const URL_PREFIX = "/api/public";
+
+const UNSAFE_JS_CHAR_MAP: Record<string, string> = {
+  "<": "\\u003C",
+  ">": "\\u003E",
+  "/": "\\u002F",
+  "\\": "\\\\",
+  "\b": "\\b",
+  "\f": "\\f",
+  "\n": "\\n",
+  "\r": "\\r",
+  "\t": "\\t",
+  "\0": "\\0",
+  "\u2028": "\\u2028",
+  "\u2029": "\\u2029",
+};
+
+function escapeUnsafeJsChars(value: string): string {
+  return value.replace(/[<>\/\\\b\f\n\r\t\0\u2028\u2029]/g, (ch) => UNSAFE_JS_CHAR_MAP[ch] ?? ch);
+}
 const VERSION_ROUTE = `${ROUTES_DIR}/version.ts`;
 const FLOOR_FILE = "src/lib/lovable-api-floor.json";
 const WHOLE_NUMBER_FROM_1 = /^\d*[1-9]\d*$/;
@@ -605,7 +624,7 @@ export async function renderClient(contract: ApiContract): Promise<string> {
     const parameter = op.input ? (required.length === 0 ? `input: ${inputType} = {}` : `input: ${inputType}`) : "";
     const call = `api.${op.method.toLowerCase()}<${outputType}>`;
     const known = output.shape
-      ? `.then((data) => _knownEnums(data, ${JSON.stringify(output.shape)}) as ${outputType})`
+      ? `.then((data) => _knownEnums(data, ${escapeUnsafeJsChars(JSON.stringify(output.shape))}) as ${outputType})`
       : "";
     if (op.method === "GET" || op.method === "DELETE") {
       const query = payload ? ` + "?input=" + encodeURIComponent(JSON.stringify(${payload}))` : "";
