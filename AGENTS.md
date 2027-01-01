@@ -30,3 +30,4 @@
 - Background maps declare `maxNativeZoom` when the provider stops short of the map's zoom range. Why: low-resolution sources upscale instead of going blank.
 - Saved-map timestamps are stamped by a database trigger on insert and update, never taken from the caller. Why: the browser writes maps directly, so any value it sends could be forged.
 - The phone app (`expo/`) reads and writes saved maps only through the operations in `src/routes/api/public/maps*.ts`; `src/lib/api-schemas/map.ts` translates between the phone's map shape and the website's `state`, keeps website-only layers on a phone save, and every write is validated with `parseMapState`. Why: one stored format for both apps, and the phone can never store a map the website rejects.
+- The phone app overrides react-native-svg's `css-select` to ^7 in `expo/package.json`; remove the override once react-native-svg itself requires it. Why: css-select 5 only accepts domutils 3, which has no patched release.
