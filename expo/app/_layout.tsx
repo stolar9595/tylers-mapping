@@ -9,6 +9,7 @@ import { useLayoutEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { LovableApiGate } from "../components/lovable-api-gate";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
 import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
 import { LovablePreviewTextSelection } from "../components/lovable-preview-text-selection";
@@ -96,6 +97,7 @@ export default function RootLayout() {
                 <StatusBar style="auto" />
                 <MapStoreProvider>
                   <ExpandHost>
+                    <LovableApiGate>
                     <Stack screenOptions={{ headerShown: false, ...platformStackOptions }}>
                       <Stack.Screen name="(tabs)" />
                       <Stack.Screen
@@ -114,7 +116,9 @@ export default function RootLayout() {
                       />
                       <Stack.Screen name="drawing/[id]" options={{ ...subHeader, title: "Drawing", presentation: "modal" }} />
                       <Stack.Screen name="save" options={{ ...subHeader, title: "Save map", presentation: "modal" }} />
+                      <Stack.Screen name="sign-in" options={{ ...subHeader, title: "Sign in", presentation: "modal" }} />
                     </Stack>
+                    </LovableApiGate>
                   </ExpandHost>
                 </MapStoreProvider>
                 <ToastHost />

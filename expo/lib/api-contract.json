@@ -1,0 +1,1316 @@
+{
+  "apiVersion": 1,
+  "unknownEnumValue": "__unknown__",
+  "operations": [
+    {
+      "name": "createMap",
+      "method": "POST",
+      "path": "/api/public/maps",
+      "file": "src/routes/api/public/maps.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "basemapId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "layers": {
+                "maxItems": 300,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "tile",
+                        "wms",
+                        "esri-feature",
+                        "esri-dynamic",
+                        "geojson"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "wmsLayers": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "category": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "maxZoom": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 9
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "url",
+                    "visible",
+                    "opacity",
+                    "color"
+                  ]
+                }
+              },
+              "drawings": {
+                "maxItems": 2000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "line",
+                        "area",
+                        "note"
+                      ]
+                    },
+                    "points": {
+                      "maxItems": 20000,
+                      "type": "array",
+                      "items": {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "showLabel": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "points"
+                  ]
+                }
+              },
+              "bookmarks": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    },
+                    "zoom": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lng",
+                    "zoom",
+                    "name"
+                  ]
+                }
+              },
+              "view": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      },
+                      "zoom": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng",
+                      "zoom"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "basemapId",
+              "layers",
+              "drawings",
+              "bookmarks",
+              "view"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "collection",
+          "state"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "basemapId": {
+            "type": "string"
+          },
+          "drawingCount": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "basemapId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "layers": {
+                "maxItems": 300,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "tile",
+                        "wms",
+                        "esri-feature",
+                        "esri-dynamic",
+                        "geojson"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "wmsLayers": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "category": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "maxZoom": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 9
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "url",
+                    "visible",
+                    "opacity",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "drawings": {
+                "maxItems": 2000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "line",
+                        "area",
+                        "note"
+                      ]
+                    },
+                    "points": {
+                      "maxItems": 20000,
+                      "type": "array",
+                      "items": {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "showLabel": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "points"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "bookmarks": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    },
+                    "zoom": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lng",
+                    "zoom",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "view": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      },
+                      "zoom": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng",
+                      "zoom"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "basemapId",
+              "layers",
+              "drawings",
+              "bookmarks",
+              "view"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "collection",
+          "updatedAt",
+          "basemapId",
+          "drawingCount",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "deleteMap",
+      "method": "DELETE",
+      "path": "/api/public/maps/$id",
+      "file": "src/routes/api/public/maps.$id.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getMap",
+      "method": "GET",
+      "path": "/api/public/maps/$id",
+      "file": "src/routes/api/public/maps.$id.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "basemapId": {
+            "type": "string"
+          },
+          "drawingCount": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "basemapId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "layers": {
+                "maxItems": 300,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "tile",
+                        "wms",
+                        "esri-feature",
+                        "esri-dynamic",
+                        "geojson"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "wmsLayers": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "category": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "maxZoom": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 9
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "url",
+                    "visible",
+                    "opacity",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "drawings": {
+                "maxItems": 2000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "line",
+                        "area",
+                        "note"
+                      ]
+                    },
+                    "points": {
+                      "maxItems": 20000,
+                      "type": "array",
+                      "items": {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "showLabel": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "points"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "bookmarks": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    },
+                    "zoom": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lng",
+                    "zoom",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "view": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      },
+                      "zoom": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng",
+                      "zoom"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "basemapId",
+              "layers",
+              "drawings",
+              "bookmarks",
+              "view"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "collection",
+          "updatedAt",
+          "basemapId",
+          "drawingCount",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listMaps",
+      "method": "GET",
+      "path": "/api/public/maps",
+      "file": "src/routes/api/public/maps.ts",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "maps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "collection": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "basemapId": {
+                  "type": "string"
+                },
+                "drawingCount": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "collection",
+                "updatedAt",
+                "basemapId",
+                "drawingCount"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "maps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "updateMap",
+      "method": "PUT",
+      "path": "/api/public/maps/$id",
+      "file": "src/routes/api/public/maps.$id.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "collection": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "basemapId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "layers": {
+                "maxItems": 300,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "tile",
+                        "wms",
+                        "esri-feature",
+                        "esri-dynamic",
+                        "geojson"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "wmsLayers": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "category": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "maxZoom": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 9
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "url",
+                    "visible",
+                    "opacity",
+                    "color"
+                  ]
+                }
+              },
+              "drawings": {
+                "maxItems": 2000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "line",
+                        "area",
+                        "note"
+                      ]
+                    },
+                    "points": {
+                      "maxItems": 20000,
+                      "type": "array",
+                      "items": {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "showLabel": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "points"
+                  ]
+                }
+              },
+              "bookmarks": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    },
+                    "zoom": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lng",
+                    "zoom",
+                    "name"
+                  ]
+                }
+              },
+              "view": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      },
+                      "zoom": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng",
+                      "zoom"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "basemapId",
+              "layers",
+              "drawings",
+              "bookmarks",
+              "view"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "collection": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "basemapId": {
+            "type": "string"
+          },
+          "drawingCount": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "basemapId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "layers": {
+                "maxItems": 300,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 512
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "tile",
+                        "wms",
+                        "esri-feature",
+                        "esri-dynamic",
+                        "geojson"
+                      ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "wmsLayers": {
+                      "type": "string",
+                      "maxLength": 1024
+                    },
+                    "category": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "maxZoom": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30
+                    },
+                    "visible": {
+                      "type": "boolean"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 9
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "url",
+                    "visible",
+                    "opacity",
+                    "color"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "drawings": {
+                "maxItems": 2000,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "line",
+                        "area",
+                        "note"
+                      ]
+                    },
+                    "points": {
+                      "maxItems": 20000,
+                      "type": "array",
+                      "items": {
+                        "minItems": 2,
+                        "maxItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "note": {
+                      "type": "string",
+                      "maxLength": 4096
+                    },
+                    "color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "showLabel": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "kind",
+                    "points"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "bookmarks": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number"
+                    },
+                    "lng": {
+                      "type": "number"
+                    },
+                    "zoom": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lng",
+                    "zoom",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "view": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "lat": {
+                        "type": "number"
+                      },
+                      "lng": {
+                        "type": "number"
+                      },
+                      "zoom": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "lat",
+                      "lng",
+                      "zoom"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "basemapId",
+              "layers",
+              "drawings",
+              "bookmarks",
+              "view"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "collection",
+          "updatedAt",
+          "basemapId",
+          "drawingCount",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "sources": {
+    "expo/lib/lovable-api-version.ts": "sha256:bbc28bb4d07a1e7199dd69f190bbfaac8cdd318c897aebaf1647153f5536ce16",
+    "src/lib/api-auth.server.ts": "sha256:c12e6943f3a7e396340aff50f630e1f78ec789352ce58ed69c778f0b11e953cc",
+    "src/lib/api-route.ts": "sha256:fabfcda897ac0e5479e85ec6c8ea0939a3d89058eb8966cede6b41ce746247c0",
+    "src/lib/api-schemas/map.ts": "sha256:f5bc715c89f00748cf2ddf45bbcffbb1a31db3a1df7b511f10ea47522cddd858",
+    "src/lib/arcgis.ts": "sha256:0ef6e16079f029d5fdaacdb9e3666a5b76eeb6a046696f52eed20a50a7564a79",
+    "src/lib/dataset-file.ts": "sha256:5baa778cdb2e8dbab0a32a0161b406ba8b9fa6f47b209b87c152b5e37df8913a",
+    "src/lib/field.ts": "sha256:8e0dedd69886a907410b21a155ffd69c7c3fa60bb9ea3803abab1cb321b4fdb6",
+    "src/lib/map-layers.ts": "sha256:df0dd93a292ecdc763c5b834ba742699aff7861d5d50a35c1ec7e17a2119c142",
+    "src/lib/map-state.ts": "sha256:59c162ecf264466d774178656c616288a7e4f0bc8c01cb395caa526e9e07c2cc",
+    "src/lib/measure.ts": "sha256:b2527b11c0f58c25609334f1236d58b644057e3180c68786e07928ff0fab6e95",
+    "src/lib/supabase-auth-api.server.ts": "sha256:ef4eb2aba0cab401a98c3f07bc1e8b3a748971547d926c8e2f48db452efbd640",
+    "src/routes/api/public/maps.$id.ts": "sha256:00d4ceeea88e213871efc438b46c66853f4c43fc6568b632294735fd14996023",
+    "src/routes/api/public/maps.ts": "sha256:8ead043d4f9283c3ad362889468b299fce3b9b3dcca1c0b853fab10d8a08726c",
+    "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b",
+    "src/start.ts": "sha256:f3f07f1f6afe27708dd41bb992e3c7c470892d44a75c32eebe57abb6327ff28f"
+  }
+}

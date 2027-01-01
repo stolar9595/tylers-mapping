@@ -167,7 +167,7 @@ export default function MapScreen() {
   const savePlace = () => {
     const id = newId();
     const name = query.trim() || formatCoords(state.view.lat, state.view.lng);
-    update((s) => ({ ...s, bookmarks: [{ id, name, ...s.view }, ...s.bookmarks] }));
+    update((s) => ({ ...s, bookmarks: [{ id, name: name.slice(0, 80), ...s.view }, ...s.bookmarks] }));
     tick();
     show({
       message: "Place saved",

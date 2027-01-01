@@ -7,10 +7,11 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 import { fileURLToPath } from "node:url";
+import { apiContractPlugin } from "./scripts/api-contract";
 
 export default defineConfig({
   vite: {
-    plugins: [mcpPlugin()],
+    plugins: [mcpPlugin(), apiContractPlugin()],
     resolve: {
       alias: {
         // shpjs imports but-unzip, whose exports only declare node/browser.

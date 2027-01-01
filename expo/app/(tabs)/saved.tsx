@@ -1,4 +1,5 @@
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { Platform, Pressable, SectionList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,6 +12,7 @@ import { readable } from "@/lib/layout";
 import { formatCoords } from "@/lib/map/geo";
 import { basemapById } from "@/lib/map/sources";
 import { collectionsOf, useMapStore, type Bookmark, type SavedMap } from "@/lib/map/store";
+import { signOut } from "@/lib/supabase-auth";
 import { hairline, useThemeColors } from "@/lib/theme";
 
 type Row = { kind: "map"; map: SavedMap } | { kind: "place"; place: Bookmark };
@@ -21,21 +23,39 @@ export default function SavedScreen() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const clearance = useTabBarClearance();
-  const { state, update, openSaved, flyTo } = useMapStore();
+  const { state, update, openSaved, flyTo, saved, mapsStatus, refreshMaps, removeSaved, email } = useMapStore();
+  const [opening, setOpening] = useState<string | null>(null);
+
+  // Maps saved on the website show up when this tab is opened.
+  useFocusEffect(
+    useCallback(() => {
+      if (email) void refreshMaps();
+    }, [email, refreshMaps]),
+  );
   const { show } = useToast();
 
-  const groups = [...collectionsOf(state.saved), null]
+  const groups = [...collectionsOf(saved), null]
     .map((c) => ({
-      title: c ?? (collectionsOf(state.saved).length ? "No collection" : "Maps"),
-      data: state.saved.filter((m) => m.collection === c).map((map): Row => ({ kind: "map", map })),
+      title: c ?? (collectionsOf(saved).length ? "No collection" : "Maps"),
+      data: saved.filter((m) => m.collection === c).map((map): Row => ({ kind: "map", map })),
     }))
     .filter((g) => g.data.length > 0);
   const sections = [...groups, { title: "Places", data: state.bookmarks.map((place): Row => ({ kind: "place", place })) }];
 
   const removeMap = (map: SavedMap) => {
-    const before = state.saved;
-    update((s) => ({ ...s, saved: s.saved.filter((m) => m.id !== map.id), currentMapId: s.currentMapId === map.id ? null : s.currentMapId }));
-    show({ message: `${map.name} deleted`, action: { label: "Undo", onPress: () => update((s) => ({ ...s, saved: before })) } });
+    const { undo } = removeSaved(map.id);
+    show({ message: `${map.name} deleted`, action: { label: "Undo", onPress: undo } });
+  };
+  const open = async (map: SavedMap) => {
+    setOpening(map.id);
+    try {
+      await openSaved(map.id);
+      router.navigate("/");
+    } catch {
+      show({ message: `Couldn't open ${map.name}. Check your connection and try again.` });
+    } finally {
+      setOpening(null);
+    }
   };
   const removePlace = (place: Bookmark) => {
     const before = state.bookmarks;
@@ -59,20 +79,61 @@ export default function SavedScreen() {
           <Text accessibilityRole="header" className="text-[34px] font-bold leading-[41px]">
             Saved
           </Text>
-          <Button className="min-h-[52px]" onPress={() => router.push("/save")}>
-            Save the current map
-          </Button>
-          {state.saved.length === 0 ? (
+          {mapsStatus === "signed-out" ? (
+            <View className="gap-stack">
+              <Text className="text-muted-foreground">
+                Sign in to save maps to your account and open the ones you made on the Tylers Mapping website.
+              </Text>
+              <Button className="min-h-[52px]" onPress={() => router.push("/sign-in")}>
+                Sign in
+              </Button>
+            </View>
+          ) : mapsStatus === "unavailable" ? (
+            <Text className="text-muted-foreground">Saved maps aren't available in this preview.</Text>
+          ) : (
+            <Button className="min-h-[52px]" onPress={() => router.push("/save")}>
+              Save the current map
+            </Button>
+          )}
+          {mapsStatus === "loading" ? (
+            <View className="gap-stack pt-stack" accessibilityLabel="Loading your maps">
+              {[0, 1, 2].map((i) => (
+                <View key={i} className="gap-2">
+                  <View className="h-4 w-2/3 rounded bg-muted" />
+                  <View className="h-3 w-1/2 rounded bg-muted" />
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {mapsStatus === "failed" ? (
+            <View className="gap-stack">
+              <Text className="text-muted-foreground">Couldn't load your saved maps. Check your connection.</Text>
+              <Button variant="tinted" onPress={() => void refreshMaps()}>
+                Retry
+              </Button>
+            </View>
+          ) : null}
+          {mapsStatus === "ready" && saved.length === 0 ? (
             <Text className="text-muted-foreground">
-              Saved maps keep your view, basemap, layers and drawings together, so you can come back to them.
+              Saved maps keep your view, basemap, layers, drawings and places together, here and on the website.
             </Text>
           ) : null}
         </View>
       }
+      ListFooterComponent={
+        email ? (
+          <View className="gap-stack px-margin pt-group">
+            <Text variant="caption">Signed in as {email}</Text>
+            <Button variant="tinted" onPress={() => void signOut()}>
+              Sign out
+            </Button>
+          </View>
+        ) : undefined
+      }
       renderSectionHeader={({ section }) => <SectionTitle>{section.title}</SectionTitle>}
       renderSectionFooter={({ section }) =>
         section.title === "Places" && section.data.length === 0 ? (
-          <Text className="px-margin text-muted-foreground">Places you save with the bookmark button on the map will be listed here.</Text>
+          <Text className="px-margin text-muted-foreground">Places you save with the bookmark button are kept with the map you save them in.</Text>
         ) : null
       }
       renderItem={({ item, index }) => {
@@ -85,16 +146,14 @@ export default function SavedScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${map.name}`}
-                onPress={() => {
-                  openSaved(map.id);
-                  router.navigate("/");
-                }}
+                disabled={opening !== null}
+                onPress={() => void open(map)}
                 className="flex-1 py-stack active:opacity-60"
               >
                 <Text className="font-semibold">{map.name}</Text>
                 <Text variant="caption">
-                  {map.example ? "Example · " : current ? "Open now · " : ""}
-                  {basemapById(map.basemapId).name} · {count(map.drawings.length, "drawing")} · {timeAgo(map.updatedAt)}
+                  {opening === map.id ? "Opening… · " : current ? "Open now · " : ""}
+                  {basemapById(map.basemapId).name} · {count(map.drawingCount, "drawing")} · {timeAgo(map.updatedAt)}
                 </Text>
               </Pressable>
               <RowIcon sf="trash" label={`Delete ${map.name}`} onPress={() => removeMap(map)} />

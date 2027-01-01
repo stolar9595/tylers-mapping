@@ -16,7 +16,9 @@ import { Route as McpRouteImport } from './routes/mcp'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as EmbedIdRouteImport } from './routes/embed.$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as ApiPublicMapsRouteImport } from './routes/api/public/maps'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
+import { Route as ApiPublicMapsIdRouteImport } from './routes/api/public/maps.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -54,10 +56,20 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMapsRoute = ApiPublicMapsRouteImport.update({
+  id: '/api/public/maps',
+  path: '/api/public/maps',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
   id: '/api/public/version',
   path: '/api/public/version',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMapsIdRoute = ApiPublicMapsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiPublicMapsRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -68,7 +80,9 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/embed/$id': typeof EmbedIdRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/maps': typeof ApiPublicMapsRouteWithChildren
   '/api/public/version': typeof ApiPublicVersionRoute
+  '/api/public/maps/$id': typeof ApiPublicMapsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,7 +92,9 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/embed/$id': typeof EmbedIdRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/maps': typeof ApiPublicMapsRouteWithChildren
   '/api/public/version': typeof ApiPublicVersionRoute
+  '/api/public/maps/$id': typeof ApiPublicMapsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,7 +105,9 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/embed/$id': typeof EmbedIdRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/maps': typeof ApiPublicMapsRouteWithChildren
   '/api/public/version': typeof ApiPublicVersionRoute
+  '/api/public/maps/$id': typeof ApiPublicMapsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,7 +119,9 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/embed/$id'
     | '/.lovable/oauth/consent'
+    | '/api/public/maps'
     | '/api/public/version'
+    | '/api/public/maps/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,7 +131,9 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/embed/$id'
     | '/.lovable/oauth/consent'
+    | '/api/public/maps'
     | '/api/public/version'
+    | '/api/public/maps/$id'
   id:
     | '__root__'
     | '/'
@@ -121,7 +143,9 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/embed/$id'
     | '/.lovable/oauth/consent'
+    | '/api/public/maps'
     | '/api/public/version'
+    | '/api/public/maps/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +156,7 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   EmbedIdRoute: typeof EmbedIdRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicMapsRoute: typeof ApiPublicMapsRouteWithChildren
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
 }
 
@@ -186,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/maps': {
+      id: '/api/public/maps'
+      path: '/api/public/maps'
+      fullPath: '/api/public/maps'
+      preLoaderRoute: typeof ApiPublicMapsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/version': {
       id: '/api/public/version'
       path: '/api/public/version'
@@ -193,8 +225,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/maps/$id': {
+      id: '/api/public/maps/$id'
+      path: '/$id'
+      fullPath: '/api/public/maps/$id'
+      preLoaderRoute: typeof ApiPublicMapsIdRouteImport
+      parentRoute: typeof ApiPublicMapsRoute
+    }
   }
 }
+
+interface ApiPublicMapsRouteChildren {
+  ApiPublicMapsIdRoute: typeof ApiPublicMapsIdRoute
+}
+
+const ApiPublicMapsRouteChildren: ApiPublicMapsRouteChildren = {
+  ApiPublicMapsIdRoute: ApiPublicMapsIdRoute,
+}
+
+const ApiPublicMapsRouteWithChildren = ApiPublicMapsRoute._addFileChildren(
+  ApiPublicMapsRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -205,6 +256,7 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   EmbedIdRoute: EmbedIdRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicMapsRoute: ApiPublicMapsRouteWithChildren,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
 }
 export const routeTree = rootRouteImport

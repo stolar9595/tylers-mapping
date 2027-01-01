@@ -10,3 +10,6 @@
 - [ ] Test all four features on the published desktop/phone site: blocked by its private Lovable login gate; privacy was not changed. External embeds face the same gate.
 - [x] Preview desktop/phone checks passed: pin/line/area notes and labels, reshaping/deletion, vector styling, saved collections, and signed-out read-only embeds; temporary test maps deleted by their returned IDs.
 - [x] Fix the empty My maps list after removing the last map from a selected collection; regression tests and browser checks pass (61 tests total).
+- [x] Phone app sign-in (email and Google) with the website's accounts; saved maps, drawings, places and collections now load from and save to the account. Checked in Quick view with email sign-in error, save, open, delete and sign out.
+- [ ] Phone app: Google sign-in and a real phone build are untested; waits on a try on a phone.
+- [ ] Phone app store requirements before App Store / Google Play: delete-account option, privacy page, and Sign in with Apple (needs the owner's Apple developer credentials).

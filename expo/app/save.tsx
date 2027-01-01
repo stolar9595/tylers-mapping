@@ -8,27 +8,59 @@ import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { success } from "@/lib/haptics";
+import { ApiError } from "@/lib/api.gen";
 import { readable } from "@/lib/layout";
 import { collectionsOf, useMapStore } from "@/lib/map/store";
 
 export default function SaveMapScreen() {
   const insets = useSafeAreaInsets();
-  const { state, saveCurrent } = useMapStore();
+  const { state, saved, mapsStatus, saveCurrent } = useMapStore();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const { show } = useToast();
-  const current = state.saved.find((m) => m.id === state.currentMapId);
-  const [name, setName] = useState(current && !current.example ? current.name : "");
+  const current = saved.find((m) => m.id === state.currentMapId);
+  const [name, setName] = useState(current?.name ?? "");
   const [collection, setCollection] = useState<string | null>(current?.collection ?? null);
   const [fresh, setFresh] = useState("");
-  const collections = collectionsOf(state.saved);
+  const collections = collectionsOf(saved);
   const shown = state.layers.filter((l) => l.visible).length;
 
-  const save = () => {
-    const title = name.trim() || `Map from ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-    saveCurrent(title, fresh.trim().slice(0, 60) || collection);
+  const save = async () => {
+    const title = (name.trim() || `Map from ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`).slice(0, 120);
+    setBusy(true);
+    setFailed(null);
+    try {
+      await saveCurrent(title, fresh.trim().slice(0, 60) || collection);
+    } catch (e) {
+      setBusy(false);
+      setFailed(
+        e instanceof ApiError && e.status === 400
+          ? "One of this map's layers can't be saved to your account. Remove the layer you added last and try again."
+          : "Couldn't save the map. Check your connection and try again.",
+      );
+      return;
+    }
     success();
     router.back();
     show({ message: `${title} saved`, symbol: "checkmark.circle.fill" });
   };
+
+  if (mapsStatus === "signed-out" || mapsStatus === "unavailable") {
+    return (
+      <View style={[readable, { padding: 20, gap: 16 }]}>
+        <Text className="text-muted-foreground">
+          {mapsStatus === "unavailable"
+            ? "Saving isn't available in this preview."
+            : "Sign in to save this map to your account. It will also appear on the Tylers Mapping website."}
+        </Text>
+        {mapsStatus === "signed-out" ? (
+          <Button className="min-h-[52px]" onPress={() => router.push("/sign-in")}>
+            Sign in
+          </Button>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -73,8 +105,13 @@ export default function SaveMapScreen() {
           <Input placeholder="Or start a new collection" accessibilityLabel="New collection" value={fresh} onChangeText={setFresh} />
         </View>
 
-        <Button onPress={save} className="min-h-[52px]">
-          Save map
+        {failed ? (
+          <Text accessibilityLiveRegion="polite" className="text-destructive">
+            {failed}
+          </Text>
+        ) : null}
+        <Button onPress={save} disabled={busy} className="min-h-[52px]">
+          {busy ? "Saving…" : current ? "Save changes" : "Save map"}
         </Button>
       </ScrollView>
     </KeyboardAvoidingView>
