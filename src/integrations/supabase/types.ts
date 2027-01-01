@@ -138,6 +138,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_shared_map: {
+        Args: { _id: string }
+        Returns: {
+          is_mine: boolean
+          is_public: boolean
+          name: string
+          state: Json
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

@@ -12,7 +12,7 @@
 ## Project rules
 - Keep geographic defaults, place-search bias and catalog prioritization in the SSR-safe geographic-preference module; apply defaults only to new maps. Why: keep regional behaviour consistent without rewriting saved or shared maps.
 - Dataset catalog is publicly readable (anon SELECT); writes are admin-only via has_role. Why: user chose a public viewer.
-- Saved maps live in `map_sessions` (state jsonb: basemap, overlays, drawings, view); owners manage via RLS, `is_public` enables read-only share links at `/?map=<id>`. Why: per-account sessions + sharing.
+- Saved maps live in `map_sessions` (state jsonb: basemap, overlays, drawings, view); owners manage via RLS, `is_public` enables read-only share links at `/?map=<id>`; nobody but the owner reads the table, and a shared map is opened only through `get_shared_map(id)`, which returns name, state and sharing flags. Why: per-account sessions + sharing without exposing collection labels or owners.
 - Embeds render at `/embed/<id>`, a read-only route that shows a public map with the legend and no editing tools; saved maps are grouped by an optional `collection` text on `map_sessions`. Why: other sites can show a map without exposing the editor, and grouping needs no extra table.
 - Map sessions are read/written from the browser Supabase client (RLS enforces ownership). Why: simple, no server state needed.
 - Measurement math lives in `src/lib/measure.ts` with tests in `src/test/` (run `bun test src/test`). Why: logic the user relies on.

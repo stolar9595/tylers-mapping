@@ -41,18 +41,16 @@ export async function listMySessions(): Promise<MapSessionSummary[]> {
 export async function loadSession(
   id: string,
 ): Promise<{ name: string; state: MapState; isMine: boolean; isPublic: boolean } | null> {
-  const { data, error } = await supabase
-    .from("map_sessions")
-    .select("name,state,user_id,is_public")
-    .eq("id", id)
-    .maybeSingle();
+  // Visitors cannot read the saved-maps table; this returns only what a shared link may show.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  const { data: rows, error } = await supabase.rpc("get_shared_map", { _id: id });
   if (error) throw new Error("Could not load the map. Check your connection and retry.");
+  const data = rows?.[0];
   if (!data) return null;
-  const { data: u } = await supabase.auth.getUser();
   return {
     name: data.name,
     state: parseMapState(data.state),
-    isMine: u.user?.id === data.user_id,
+    isMine: data.is_mine,
     isPublic: data.is_public,
   };
 }

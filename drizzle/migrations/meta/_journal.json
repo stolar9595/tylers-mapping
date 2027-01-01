@@ -50,6 +50,13 @@
       "when": 1798225377278,
       "tag": "0006_bind_map_session_timestamps",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798765465525,
+      "tag": "0007_hide_collection_on_shared_maps",
+      "breakpoints": true
     }
   ]
 }
